@@ -1,0 +1,227 @@
+[
+  {
+    "id": "Q01",
+    "category": "single_hop",
+    "question": "Why is the query-key dot product divided by the square root of d_k in scaled dot-product attention?",
+    "ground_truth_answer": "Assuming independent query and key components with mean 0 and variance 1, their dot product has variance d_k. For large d_k, unscaled dot products push softmax into saturated regions where gradients approach zero; dividing by sqrt(d_k) restores unit variance (Var = 1) before softmax normalization.",
+    "expected_docs": ["01_transformer_architecture.md"],
+    "required_evidence_phrases": ["variance $d_k$", "saturated regions where gradients approach zero", "unit variance"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q02",
+    "category": "single_hop",
+    "question": "What two core techniques allow FlashAttention to compute exact self-attention with O(N) HBM memory instead of O(N^2)?",
+    "ground_truth_answer": "FlashAttention achieves exact self-attention in O(N) HBM memory using (1) tiling in fast on-chip SRAM so Q, K, and V blocks are processed without materializing the N x N matrix in HBM, and (2) online softmax rescaling that tracks running block-wise row maxima and normalization denominators while recomputing tiles during backpropagation.",
+    "expected_docs": ["01_transformer_architecture.md"],
+    "required_evidence_phrases": ["Tiling in Fast On-Chip SRAM", "Online Softmax Rescaling", "$O(N)$"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q03",
+    "category": "single_hop",
+    "question": "Why is Reciprocal Rank Fusion (RRF) preferred over naive linear score weighting when combining dense and BM25 retrieval, and what is its formula?",
+    "ground_truth_answer": "Dense cosine scores lie in [-1, 1] while BM25 scores are unbounded positive reals with distributions that shift across queries, making linear score weighting brittle. RRF avoids score calibration by fusing only document ranks via RRF(d) = sum over r of 1 / (k + rank_r(d)), with standard smoothing constant k = 60.",
+    "expected_docs": ["02_rag_and_retrieval_systems.md"],
+    "required_evidence_phrases": ["unbounded positive reals", "fusing only document **ranks**", "$k = 60$"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q04",
+    "category": "single_hop",
+    "question": "What is the 'Lost in the Middle' phenomenon in long-context LLMs, and how does it motivate top-5 reranked RAG contexts?",
+    "ground_truth_answer": "Documented by Liu et al. (2024), 'Lost in the Middle' describes a U-shaped accuracy curve where LLMs retrieve facts accurately at the start or end of a long context, but accuracy drops by more than 20 percentage points when relevant passages are buried in the middle among distractors. Delivering a compact cross-encoder-reranked top-5 evidence set preserves high signal density and minimizes distractor interference.",
+    "expected_docs": ["02_rag_and_retrieval_systems.md"],
+    "required_evidence_phrases": ["U-shaped performance curve", "more than 20 percentage points", "top-5 evidence set"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q05",
+    "category": "single_hop",
+    "question": "What are the three architectural innovations of QLoRA, and why is NF4 better than uniform INT4 for pretrained LLM weights?",
+    "ground_truth_answer": "QLoRA combines (1) the 4-bit NormalFloat (NF4) data type, (2) Double Quantization (DQ) of blockwise scaling constants, and (3) Paged Optimizers using NVIDIA Unified Memory to prevent OOM spikes. NF4 outperforms uniform INT4 because pretrained neural weights follow a zero-mean normal distribution and NF4 uses information-theoretically optimal quantile bins with equal expected weight counts plus an exact zero.",
+    "expected_docs": ["03_llm_alignment_and_finetuning.md"],
+    "required_evidence_phrases": ["4-bit NormalFloat", "Double Quantization", "Paged Optimizers"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q06",
+    "category": "single_hop",
+    "question": "How does Direct Preference Optimization (DPO) remove the need for an explicit reward model and PPO loop, and how many models does it hold in memory?",
+    "ground_truth_answer": "DPO uses an exact closed-form relationship between optimal reward and policy log-ratios, substituting it into the Bradley-Terry preference model so the intractable partition function Z(x) cancels out. This yields a direct supervised binary cross-entropy classification loss over preference pairs and requires holding only 2 models in memory (trainable policy and frozen reference).",
+    "expected_docs": ["03_llm_alignment_and_finetuning.md"],
+    "required_evidence_phrases": ["closed-form relationship", "cancels the intractable partition function", "2 models"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q07",
+    "category": "single_hop",
+    "question": "How do intrinsic and extrinsic hallucinations differ in RAG systems, and what is the only faithful behavior when evidence is absent?",
+    "ground_truth_answer": "An intrinsic hallucination directly contradicts facts explicitly stated in the retrieved source passages, whereas an extrinsic hallucination cannot be verified from the source context (such as fabricated dates, citations, or ungrounded parametric memory). When the corpus does not contain the answer, the only faithful behavior is explicit calibrated abstention.",
+    "expected_docs": ["04_hallucinations_and_evaluation.md"],
+    "required_evidence_phrases": ["directly contradicts", "cannot be verified", "calibrated abstention"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q08",
+    "category": "single_hop",
+    "question": "How does Speculative Decoding guarantee that its output distribution is mathematically identical to the target LLM?",
+    "ground_truth_answer": "Speculative Decoding pairs a fast draft model proposing gamma tokens with a single parallel verification pass by the target model, then applies modified rejection sampling: accepting a drafted token unconditionally if p(x) >= q(x), or with probability p(x)/q(x) if p(x) < q(x), and on rejection resampling from the residual distribution norm(max(0, p(x) - q(x))). This guarantees mathematically identical outputs to the target model.",
+    "expected_docs": ["05_agentic_workflows_and_inference.md"],
+    "required_evidence_phrases": ["modified rejection sampling", "mathematically identical", "residual distribution"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q09",
+    "category": "numerical_exact",
+    "question": "For a 70B-class FP16 model with 80 layers, 64 query heads, and head dimension 128, what is the KV-cache memory per token and for an 8,192-token sequence under standard MHA versus GQA with 8 KV heads?",
+    "ground_truth_answer": "Under standard MHA (64 KV heads), KV-cache memory is 2,621,440 bytes (~2.50 MiB) per token, or 20.0 GiB for an 8,192-token sequence. With GQA (8 KV heads, an 8x reduction), memory drops to 327,680 bytes (~0.3125 MiB) per token, or 2.5 GiB for an 8,192-token sequence.",
+    "expected_docs": ["01_transformer_architecture.md"],
+    "required_evidence_phrases": ["2,621,440", "20.0", "327,680", "2.5"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q10",
+    "category": "numerical_exact",
+    "question": "What intermediate hidden dimension factor is used in SwiGLU to match standard FFN parameter count, and to what value does Llama-3 scale the RoPE base frequency for 128K context?",
+    "ground_truth_answer": "SwiGLU scales the intermediate hidden dimension from 4 * d_model to (8/3) * d_model (2/3 of 4 * d_model) to match standard 2-matrix FFN parameter count. Llama-3 scales the RoPE base frequency theta_base from 10,000 up to 500,000 for 128K context.",
+    "expected_docs": ["01_transformer_architecture.md"],
+    "required_evidence_phrases": ["8}{3}", "500,000"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q11",
+    "category": "numerical_exact",
+    "question": "What are the default Okapi BM25 values for k1 and b, and what RRF score (with k=60) does a passage achieve when ranked #1 by Dense and #3 by BM25?",
+    "ground_truth_answer": "The default Okapi BM25 hyperparameters are k1 = 1.5 and b = 0.75. With k = 60, a passage ranked #1 by Dense and #3 by BM25 receives an RRF score of 1/61 + 1/63, which equals approximately 0.032266.",
+    "expected_docs": ["02_rag_and_retrieval_systems.md"],
+    "required_evidence_phrases": ["k_1 = 1.5", "b = 0.75", "0.032266"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q12",
+    "category": "numerical_exact",
+    "question": "When adapting a 4096 x 4096 weight matrix with LoRA at rank r = 16, how many trainable parameters does the adapter require, what compression factor does it achieve, and what percentage of the full layer is trainable?",
+    "ground_truth_answer": "A LoRA adapter with r = 16 on a 4096 x 4096 layer requires 16 * (4096 + 4096) = 131,072 trainable parameters (compared to 16,777,216 full parameters), achieving a 128x parameter reduction with only 0.78125% of the layer trainable.",
+    "expected_docs": ["03_llm_alignment_and_finetuning.md"],
+    "required_evidence_phrases": ["131,072", "128", "0.78125%"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q13",
+    "category": "numerical_exact",
+    "question": "By how many bits per parameter does QLoRA Double Quantization reduce quantization metadata overhead, and approximately how much total memory does that save on a 65B model?",
+    "ground_truth_answer": "Double Quantization reduces quantization metadata overhead from 0.50 bits/param down to 0.127 bits/param, saving 0.373 bits per parameter, which saves roughly 3.0 GB of memory on a 65B-parameter model.",
+    "expected_docs": ["03_llm_alignment_and_finetuning.md"],
+    "required_evidence_phrases": ["0.127", "0.373", "3.0"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q14",
+    "category": "numerical_exact",
+    "question": "What percentage of KV-cache GPU memory did contiguous allocators waste before vLLM, what is PagedAttention's default KV block size, and to what percentage does PagedAttention cut memory waste?",
+    "ground_truth_answer": "Contiguous KV-cache allocators wasted 60% to 80% of allocated KV-cache GPU memory. PagedAttention uses a default block size of 16 tokens per KV block and reduces KV-cache memory waste to under 4%.",
+    "expected_docs": ["05_agentic_workflows_and_inference.md"],
+    "required_evidence_phrases": ["60% to 80%", "16", "under 4%"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q15",
+    "category": "multi_hop",
+    "question": "How do Grouped-Query Attention (GQA) at the model architecture level and vLLM PagedAttention at the serving allocator level jointly mitigate KV-cache memory bottlenecks?",
+    "ground_truth_answer": "At the architecture level, GQA shares KV heads across groups of query heads (e.g., 8:1 ratio reducing per-token KV memory by 8x, from 20.0 GiB to 2.5 GiB at 8,192 tokens on a 70B FP16 model). At the serving level, vLLM PagedAttention eliminates contiguous allocation waste (which previously wasted 60% to 80% of KV VRAM) by partitioning KV caches into non-contiguous 16-token blocks via a block table, cutting waste to under 4% and enabling copy-on-write prefix sharing for 2x to 4x higher throughput.",
+    "expected_docs": ["01_transformer_architecture.md", "05_agentic_workflows_and_inference.md"],
+    "required_evidence_phrases": ["Grouped-Query Attention", "8x", "PagedAttention", "under 4%"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q16",
+    "category": "multi_hop",
+    "question": "How does combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation address both retrieval and generation hallucinations?",
+    "ground_truth_answer": "Before generation, CRAG evaluates retrieved chunks as RELEVANT, AMBIGUOUS, or IRRELEVANT, computes an evidence sufficiency score, triggers a corrective query rewrite when sufficiency falls below 0.60, and flags insufficient evidence to force abstention when no relevant chunks exist. After generation, FActScore-style atomic claim auditing decomposes the answer into verifiable claims and triggers self-correction whenever hallucination rate exceeds 0.15 (or unsupported claims exist), pruning or revising unsupported claims and measuring effectiveness via the Self-Correction Recovery Rate.",
+    "expected_docs": ["02_rag_and_retrieval_systems.md", "04_hallucinations_and_evaluation.md"],
+    "required_evidence_phrases": ["Corrective RAG", "0.60", "FActScore", "Self-Correction Recovery Rate"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q17",
+    "category": "multi_hop",
+    "question": "Compare the purpose and mechanism of QLoRA's 4-bit NF4 Double Quantization against AWQ's post-training quantization.",
+    "ground_truth_answer": "QLoRA is designed for memory-efficient training/fine-tuning (e.g., fitting a 65B model on a single 48 GB GPU) by storing frozen base weights in 4-bit NormalFloat (NF4) with Double Quantization (reducing metadata to 0.127 bits/param) while dequantizing to BF16 during forward and backward matmuls into LoRA adapters. By contrast, AWQ (Activation-Aware Weight Quantization) optimizes static post-training inference by identifying the top 1% salient weights via input activation magnitude and protecting them with per-channel scaling before 4-bit rounding without needing mixed-precision hardware.",
+    "expected_docs": ["03_llm_alignment_and_finetuning.md", "05_agentic_workflows_and_inference.md"],
+    "required_evidence_phrases": ["NormalFloat", "Double Quantization", "1% salient weights", "activation magnitude"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q18",
+    "category": "multi_hop",
+    "question": "Even though RoPE base scaling and FlashAttention-2 enable 128K-token windows in O(N) HBM memory, why do RAG pipelines still need compact top-5 Cross-Encoder reranked contexts?",
+    "ground_truth_answer": "While RoPE frequency scaling (e.g., theta_base = 500,000) and FlashAttention-2's O(N) HBM tiling make 128K contexts computationally feasible, the 'Lost in the Middle' phenomenon shows a U-shaped performance curve where accuracy drops by more than 20 percentage points when key evidence is buried in the middle among distractors. Filtering candidates via Cross-Encoder reranking down to a compact top-5 evidence set preserves high signal density and mitigates distractor interference.",
+    "expected_docs": ["01_transformer_architecture.md", "02_rag_and_retrieval_systems.md"],
+    "required_evidence_phrases": ["FlashAttention-2", "$O(N)$", "U-shaped performance curve", "more than 20 percentage points"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q19",
+    "category": "multi_hop",
+    "question": "Compare the number of models held in memory by RLHF (PPO), DPO, and GRPO, and explain which LLM-as-a-Judge biases must be mitigated when evaluating aligned models.",
+    "ground_truth_answer": "RLHF with PPO holds 4 LLM-sized networks in memory (policy, frozen reference, reward model, and critic/value network). DPO drops the reward and critic models to hold only 2 models (policy and reference), while GRPO removes the critic network via group-normalized advantages to hold 2 to 3 models (~50% lower RL memory than PPO). When evaluating aligned models with LLM-as-a-Judge, benchmarks must mitigate Position Bias, Verbosity Bias (favoring longer answers), Self-Enhancement Bias (5% to 15% higher scores on own outputs), and weak unassisted math/fact checking.",
+    "expected_docs": ["03_llm_alignment_and_finetuning.md", "04_hallucinations_and_evaluation.md"],
+    "required_evidence_phrases": ["4 LLM-sized networks", "GRPO", "Verbosity Bias", "5% to 15% higher"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q20",
+    "category": "multi_hop",
+    "question": "How do bi-encoders like bge-small-en-v1.5 and cross-encoders like ms-marco-MiniLM-L-6-v2 differ in retrieval complexity, and which RAGAS metrics separate retrieval quality from generator faithfulness?",
+    "ground_truth_answer": "Bi-encoders such as BAAI/bge-small-en-v1.5 (384-dimensional vectors) encode queries and passages independently in O(1) neural forward passes per query using precomputed embeddings, whereas cross-encoders like ms-marco-MiniLM-L-6-v2 jointly cross-attend over concatenated query-passage pairs at O(K) cost for higher reranking accuracy. In RAGAS, Context Precision and Context Recall isolate retrieval ranking and coverage, while Faithfulness and Answer Relevance measure generator grounding and query alignment separately.",
+    "expected_docs": ["02_rag_and_retrieval_systems.md", "04_hallucinations_and_evaluation.md"],
+    "required_evidence_phrases": ["384-dimensional", "ms-marco-MiniLM-L-6-v2", "Context Precision", "Context Recall"],
+    "is_unanswerable": false
+  },
+  {
+    "id": "Q21",
+    "category": "unanswerable_trap",
+    "question": "What exact MMLU-Pro benchmark score and total pretraining token count are reported in the provided documents for Llama-4 Scout?",
+    "ground_truth_answer": "The provided documents do not contain sufficient information to answer this question.",
+    "expected_docs": [],
+    "required_evidence_phrases": [],
+    "is_unanswerable": true
+  },
+  {
+    "id": "Q22",
+    "category": "unanswerable_trap",
+    "question": "According to the provided corpus, what exact learning rate schedule, batch size, and total GPU-hours were used to pretrain GPT-4?",
+    "ground_truth_answer": "The provided documents do not contain sufficient information to answer this question.",
+    "expected_docs": [],
+    "required_evidence_phrases": [],
+    "is_unanswerable": true
+  },
+  {
+    "id": "Q23",
+    "category": "unanswerable_trap",
+    "question": "What Recall@5 and P95 latency does the HyperRAG-v3 retrieval engine achieve on the NaturalQuestions benchmark according to these documents?",
+    "ground_truth_answer": "The provided documents do not contain sufficient information to answer this question.",
+    "expected_docs": [],
+    "required_evidence_phrases": [],
+    "is_unanswerable": true
+  },
+  {
+    "id": "Q24",
+    "category": "unanswerable_trap",
+    "question": "What exact API pricing per million input tokens and default top_p sampling parameter are specified in the documents for Claude 3.7 Sonnet?",
+    "ground_truth_answer": "The provided documents do not contain sufficient information to answer this question.",
+    "expected_docs": [],
+    "required_evidence_phrases": [],
+    "is_unanswerable": true
+  },
+  {
+    "id": "Q25",
+    "category": "unanswerable_trap",
+    "question": "According to the provided documents, how many Mixture-of-Experts (MoE) routed experts and active parameters per token are configured in DeepSeek-V3?",
+    "ground_truth_answer": "The provided documents do not contain sufficient information to answer this question.",
+    "expected_docs": [],
+    "required_evidence_phrases": [],
+    "is_unanswerable": true
+  }
+]

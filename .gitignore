@@ -1,0 +1,44 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Python virtual environments & caches
+.venv/
+venv/
+backend/.venv/
+backend/venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node & Frontend build artifacts
+.node/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Persistent runtime storage, databases & caches
+storage/
+backend/storage/
+*.db
+*.sqlite
+*.sqlite3
+*.pkl
+
+# Generated export bundles (keep tracked samples if desired, ignore zips/temp)
+exports/*.zip
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,33 @@
+% Requires \usepackage{booktabs}
+\begin{table}[htbp]
+\centering
+\caption{VeriTrace End-to-End Ablation Study across 25 Benchmark Questions}
+\label{tab:veritrace_ablation}
+\begin{tabular}{lccccccc}
+\toprule
+Configuration & Accuracy & Faithfulness & Halluc. Rate & Abstention & Sem. Sim. & Latency & Tokens \\
+\midrule
+Plain LLM & 92.5\% & 89.2\% & 10.1\% & 60.0\% & 85.6\% & 5.00s & 299 \\
+Naive RAG & 90.0\% & 99.5\% & 0.0\% & 100.0\% & 87.3\% & 4.42s & 1895 \\
+Hybrid + Rerank & 100.0\% & 100.0\% & 0.0\% & 100.0\% & 89.3\% & 2.42s & 2493 \\
+CRAG + Audit & 100.0\% & 100.0\% & 0.0\% & 100.0\% & 89.8\% & 28.96s & 10877 \\
+VeriTrace Full & 97.5\% & 100.0\% & 0.0\% & 100.0\% & 88.8\% & 25.12s & 10656 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{VeriTrace Retrieval Ablation Metrics (Top-5 Context Window)}
+\label{tab:veritrace_retrieval}
+\begin{tabular}{lcccc}
+\toprule
+Configuration & Recall@5 & Precision@5 & MRR & NDCG@5 \\
+\midrule
+Naive RAG & 94.6\% & 47.0\% & 92.5\% & 73.8\% \\
+Hybrid + Rerank & 100.0\% & 34.0\% & 100.0\% & 90.6\% \\
+CRAG + Audit & 100.0\% & 34.0\% & 100.0\% & 90.8\% \\
+VeriTrace Full & 98.8\% & 32.0\% & 100.0\% & 90.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}

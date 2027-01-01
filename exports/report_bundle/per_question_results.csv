@@ -1,0 +1,667 @@
+config_name,question_id,category,is_unanswerable,recall_at_5,precision_at_5,mrr,ndcg_at_5,token_f1,rouge_l_f1,semantic_similarity,answer_accuracy,faithfulness_score,hallucination_rate,abstention_correct,self_correction_triggered,crag_rewrite_triggered,latency_s,total_tokens,question,generated_answer
+plain_llm,Q01,single_hop,False,,,,,0.3509,0.3235,0.8569,1.0,1.0,0.0,,False,False,3.024,171,Why is the query-key dot product divided by the square root of d_k in scaled dot-product attention?,"The query-key dot product is divided by the square root of $d_k$ (where $d_k$ is the dimensionality of the keys and queries) to prevent the gradients from becoming extremely small during training. 
+
+As $d_k$ grows large, the dot products grow large in magnitude. This pushes the softmax function into regions with extremely small gradients (vanishing gradients), making learning difficult. Dividing by $\sqrt{d_k}$ scales the variance of the dot products back to a variance of 1, stabilizing the gradients regardless of the dimensionality."
+plain_llm,Q02,single_hop,False,,,,,0.4752,0.2727,0.8338,1.0,1.0,0.0,,False,False,3.231,143,What two core techniques allow FlashAttention to compute exact self-attention with O(N) HBM memory instead of O(N^2)?,"The two core techniques are:
+
+1. **Tiling:** Loading blocks of the Q, K, and V matrices from High Bandwidth Memory (HBM) to SRAM (cache) to perform softmax reduction incrementally.
+2. **Online Softmax:** Incrementally computing the scaling factors and running softmax normalization statistics across blocks without materializing the full $N \times N$ attention matrix in HBM."
+plain_llm,Q03,single_hop,False,,,,,0.1991,0.1498,0.8452,1.0,1.0,0.0,,False,False,3.068,402,"Why is Reciprocal Rank Fusion (RRF) preferred over naive linear score weighting when combining dense and BM25 retrieval, and what is its formula?","**Reciprocal Rank Fusion (RRF)** is preferred over naive linear score weighting because dense retrieval scores (e.g., cosine similarity from vector search) and sparse retrieval scores (e.g., BM25) operate on fundamentally different, uncalibrated numerical scales. Combining them directly via weighted sums requires complex score normalization or tuning, and raw scores can easily be dominated by outliers from one system. 
+
+RRF solves this by ignoring the raw score values entirely. Instead, it relies solely on the **relative positional ranks** of the retrieved documents from each system, making it robust, distribution-agnostic, and parameter-free (aside from a constant smoothing factor).
+
+### RRF Formula
+
+Given a set of ranking lists from different retrievers (e.g., BM25 and Dense), the RRF score for a document $d$ is calculated as:
+
+$$\text{RRF\_Score}(d \in D) = \sum_{m \in M} \frac{1}{k + r_m(d)}$$
+
+Where:
+* **$M$** is the set of retrieval methods being combined (e.g., BM25, Dense).
+* **$r_m(d)$** is the rank position (starting at 1) of document $d$ in the results of method $m$. If the document is not retrieved by method $m$, $r_m(d) = \infty$ (or the term is omitted).
+* **$k$** is a ranking constant (commonly set to $60$) used to mitigate the impact of high rankings by a single outlier retriever."
+plain_llm,Q04,single_hop,False,,,,,0.1818,0.1679,0.8239,1.0,1.0,0.0,,False,False,1.233,360,"What is the 'Lost in the Middle' phenomenon in long-context LLMs, and how does it motivate top-5 reranked RAG contexts?","**The ""Lost in the Middle"" Phenomenon**
+The ""Lost in the Middle"" phenomenon refers to the empirical observation that Large Language Models (LLMs) are significantly better at utilizing information located at the very beginning (primacy effect) or the very end (recency effect) of their input context, while their ability to retrieve and reason over information buried in the middle of the context degrades sharply. 
+
+**Motivation for Top-5 Reranked RAG Contexts**
+In Retrieval-Augmented Generation (RAG), a system typically retrieves a larger pool of documents (e.g., 20+) from a vector database and passes them to the LLM. Due to the ""Lost in the Middle"" problem, relevant facts tucked inside documents ranked 6 through 20 are often ignored by the LLM. 
+
+To mitigate this, RAG pipelines use **rerankers** (like cross-encoders) to score and re-order the retrieved documents, selecting only the **top-5** most relevant ones. This ensures that:
+1. **Capacity is constrained to high-signal data:** By feeding only 5 documents instead of 20, noise is reduced.
+2. **Critical information sits at the edges:** The most vital contexts can be programmatically placed at the very beginning or end of the prompt window, aligning with the LLM's positional attention strengths and bypassing the middle-context bottleneck."
+plain_llm,Q05,single_hop,False,,,,,0.3596,0.2857,0.9395,1.0,1.0,0.0,,False,False,1.495,340,"What are the three architectural innovations of QLoRA, and why is NF4 better than uniform INT4 for pretrained LLM weights?","### Three Architectural Innovations of QLoRA
+
+1. **4-bit NormalFloat (NF4):** An information-theoretically optimal quantization data type for normally distributed weights, yielding better empirical results than standard 4-bit integers or floats.
+2. **Double Quantization (DQ):** Quantizes the quantization constants (scales) themselves to save additional memory, reducing the memory footprint by approximately 0.37 bits per parameter.
+3. **Paged Optimizers:** Utilizes NVIDIA CUDA unified memory to manage memory spikes during the optimization of long sequences, preventing out-of-memory (OOM) errors by CPU-offloading optimizer states when GPU memory is constrained.
+
+---
+
+### Why NF4 is Better than Uniform INT4
+
+Pretrained LLM weights follow an approximately zero-mean **normal distribution**. Uniform 4-bit integer (INT4) quantization divides the continuous range into equally spaced buckets, which wastes representational capacity because the tails of a normal distribution are rarely populated, and the high-density region near zero is coarsely represented. 
+
+NF4 is a **quantile quantization** method that assigns an equal number of pretrained weights to each of the 16 quantization bins based on the theoretical quantiles of a standard normal distribution. This maximizes the information content per bit, resulting in significantly lower quantization error and minimal perplexity degradation compared to uniform INT4."
+plain_llm,Q06,single_hop,False,,,,,0.2514,0.2126,0.8205,1.0,1.0,0.0,,False,False,1.322,264,"How does Direct Preference Optimization (DPO) remove the need for an explicit reward model and PPO loop, and how many models does it hold in memory?","**How DPO removes the need for a reward model and PPO loop:**
+
+DPO mathematically reformulates the Reinforcement Learning from Human Feedback (RLHF) objective. Instead of training a separate reward model and then using Proximal Policy Optimization (PPO) to maximize that reward while constraining the policy via KL-divergence, DPO applies a change of variables. It expresses the reward function *directly* in terms of the optimal policy and the reference policy. This allows the model to be optimized directly on preference data using a simple binary cross-entropy loss, bypassing the reward modeling and RL loop entirely.
+
+**Number of models held in memory:**
+
+DPO holds **two** models in memory during training:
+1. **The Policy Model:** The active model being trained and updated via gradient descent.
+2. **The Reference Model:** A frozen copy of the initial model (usually the SFT model) used to calculate the KL-divergence penalty against the policy model."
+plain_llm,Q07,single_hop,False,,,,,0.3089,0.3014,0.8263,1.0,1.0,0.0,,False,False,3.91,188,"How do intrinsic and extrinsic hallucinations differ in RAG systems, and what is the only faithful behavior when evidence is absent?","In Retrieval-Augmented Generation (RAG) systems:
+
+*   **Intrinsic hallucinations** occur when the generated output contradicts the retrieved evidence (e.g., misrepresenting facts actually present in the context).
+*   **Extrinsic hallucinations** occur when the generated output introduces information that is neither supported nor contradicted by the retrieved evidence (i.e., adding outside knowledge or fabricated details not found in the context).
+
+When evidence is absent (the retrieved context does not contain the information needed to answer the query), the **only faithful behavior** is to abstain from answering (e.g., stating that the information is not available in the provided context)."
+plain_llm,Q08,single_hop,False,,,,,0.3041,0.2047,0.8947,1.0,1.0,0.0,,False,False,11.705,229,How does Speculative Decoding guarantee that its output distribution is mathematically identical to the target LLM?,"Speculative Decoding guarantees mathematical equivalence to the target LLM's output distribution through a modified **rejection sampling** algorithm. 
+
+For each proposed token generated by the faster draft model, an acceptance probability is calculated based on the ratio of the target model's probability to the draft model's probability for that token. 
+
+- **If the draft model assigns a higher probability** than the target model, the token is accepted with a probability equal to the ratio of their probabilities. If rejected, a new token is sampled from a corrected distribution that accounts for the discrepancy.
+- **If the target model assigns a higher probability**, the token is automatically accepted.
+
+This specific acceptance-rejection scheme mathematically corrects for the draft model's errors and biases, ensuring the final accepted sequence of tokens is distributed exactly as if it had been sampled solely from the larger target LLM."
+plain_llm,Q09,numerical_exact,False,,,,,0.2312,0.2195,0.8337,1.0,1.0,0.0,,False,False,3.903,561,"For a 70B-class FP16 model with 80 layers, 64 query heads, and head dimension 128, what is the KV-cache memory per token and for an 8,192-token sequence under standard MHA versus GQA with 8 KV heads?","To calculate the Key-Value (KV) cache memory, we use the standard formula for FP16 (2 bytes per parameter):
+
+$$\text{KV Cache per token} = 2 \times n_{\text{layers}} \times n_{\text{kv\_heads}} \times d_{\text{head}} \times \text{bytes\_per\_param}$$
+
+Given parameters:
+* Layers ($n_{\text{layers}}$) = 80
+* Head dimension ($d_{\text{head}}$) = 128
+* Precision = FP16 (2 bytes)
+* The factor of 2 accounts for both Key and Value tensors.
+
+### 1. Standard Multi-Head Attention (MHA)
+* KV heads ($n_{\text{kv\_heads}}$) = 64 (same as query heads)
+
+* **Per token:** 
+  $2 \times 80 \times 64 \times 128 \times 2\text{ bytes} = 2,621,440\text{ bytes} = \mathbf{2.5\text{ MB}}$
+
+* **For 8,192 tokens:** 
+  $2.5\text{ MB} \times 8,192 = 20,480\text{ MB} = \mathbf{20\text{ GB}}$
+
+---
+
+### 2. Grouped-Query Attention (GQA)
+* KV heads ($n_{\text{kv\_heads}}$) = 8
+
+* **Per token:** 
+  $2 \times 80 \times 8 \times 128 \times 2\text{ bytes} = 327,680\text{ bytes} = \mathbf{0.3125\text{ MB}}$ (or $320\text{ KB}$)
+
+* **For 8,192 tokens:** 
+  $0.3125\text{ MB} \times 8,192 = 2,560\text{ MB} = \mathbf{2.5\text{ GB}}$"
+plain_llm,Q10,numerical_exact,False,,,,,0.5526,0.5361,0.9114,1.0,1.0,0.0,,False,False,0.831,170,"What intermediate hidden dimension factor is used in SwiGLU to match standard FFN parameter count, and to what value does Llama-3 scale the RoPE base frequency for 128K context?","1. **SwiGLU Dimension Factor:** The intermediate hidden dimension factor is **$8/3$** (approximately 2.67), compared to the standard $4$ in traditional FFNs, to keep the parameter count roughly equivalent.
+
+2. **Llama-3 RoPE Base Frequency:** Llama-3 scales the RoPE base frequency to **$500,000$** for 128K context."
+plain_llm,Q11,numerical_exact,False,,,,,0.3684,0.3486,0.7979,0.5,0.8,0.2,,False,False,5.223,272,"What are the default Okapi BM25 values for k1 and b, and what RRF score (with k=60) does a passage achieve when ranked #1 by Dense and #3 by BM25?","**Default BM25 Values:**
+*   $k_1 = 1.2$
+*   $b = 0.75$
+
+**Reciprocal Rank Fusion (RRF) Score:**
+Using the standard formula $RRF\text{-}score = \sum_{m \in M} \frac{1}{k + r_m}$ with $k = 60$:
+*   Dense rank ($r_1$) = 1
+*   BM25 rank ($r_2$) = 3
+
+$$\text{RRF Score} = \frac{1}{60 + 1} + \frac{1}{60 + 3} = \frac{1}{61} + \frac{1}{63} \approx 0.01639 + 0.01587 = \mathbf{0.03226}$$"
+plain_llm,Q12,numerical_exact,False,,,,,0.3256,0.1852,0.6993,0.5,0.6667,0.3333,,False,False,2.588,127,"When adapting a 4096 x 4096 weight matrix with LoRA at rank r = 16, how many trainable parameters does the adapter require, what compression factor does it achieve, and what percentage of the full layer is trainable?","* **Trainable parameters:** 131,072
+* **Compression factor:** 256
+* **Percentage of the full layer:** 0.78125%"
+plain_llm,Q13,numerical_exact,False,,,,,0.5806,0.5526,0.9331,0.5,0.8333,0.0,,False,False,0.553,133,"By how many bits per parameter does QLoRA Double Quantization reduce quantization metadata overhead, and approximately how much total memory does that save on a 65B model?","QLoRA Double Quantization reduces the quantization metadata overhead by **0.375 bits per parameter** (specifically, from 0.5 bits down to 0.127 bits per parameter). 
+
+For a 65-billion parameter model, this saves approximately **3 GB** of total memory."
+plain_llm,Q14,numerical_exact,False,,,,,0.5979,0.4771,0.9295,1.0,1.0,0.0,,False,False,5.705,193,"What percentage of KV-cache GPU memory did contiguous allocators waste before vLLM, what is PagedAttention's default KV block size, and to what percentage does PagedAttention cut memory waste?","* **KV-cache memory waste before vLLM:** Contiguous allocators typically wasted **60% to 80%** of the KV-cache GPU memory due to internal and external fragmentation (driven by pre-allocation for maximum sequence lengths and variable generation lengths).
+* **PagedAttention default KV block size:** **16** tokens per block.
+* **Memory waste with PagedAttention:** PagedAttention reduces memory waste to **under 4%** (typically around 1–3%), leaving virtually only the waste from the last allocated block of a sequence."
+plain_llm,Q15,multi_hop,False,,,,,0.306,0.2039,0.8813,1.0,1.0,0.0,,False,False,4.036,354,How do Grouped-Query Attention (GQA) at the model architecture level and vLLM PagedAttention at the serving allocator level jointly mitigate KV-cache memory bottlenecks?,"Grouped-Query Attention (GQA) and vLLM PagedAttention jointly mitigate the Key-Value (KV) cache memory bottleneck by operating at two different levels of the LLM lifecycle:
+
+*   **Model Architecture Level (GQA):** GQA reduces the *generation* size of the KV cache. Instead of every query head having its own dedicated key and value heads (Multi-Head Attention) or sharing a single pair (Multi-Query Attention), GQA groups multiple query heads to share a smaller subset of KV heads. This drastically decreases the total memory footprint required to store the KV cache for each token.
+*   **Serving Allocator Level (PagedAttention):** PagedAttention eliminates internal and external memory fragmentation during *allocation*. Inspired by virtual memory and paging in operating systems, it partitions the KV cache into fixed-size blocks that can be stored non-contiguously in memory. This eliminates the need to pre-allocate contiguous memory blocks for the maximum possible sequence length, reducing memory waste to near zero.
+
+**Joint Mitigation:** 
+GQA shrinks the physical size of the KV cache tensors, allowing significantly more sequences to fit in memory. Simultaneously, PagedAttention efficiently manages that memory by dynamically allocating small, non-contiguous blocks on demand, completely eliminating memory waste from fragmentation and over-provisioning. Together, they maximize GPU memory utilization and drastically increase serving throughput and batch sizes."
+plain_llm,Q16,multi_hop,False,,,,,0.2043,0.163,0.8586,1.0,1.0,0.0,,False,False,3.953,500,How does combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation address both retrieval and generation hallucinations?,"Combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation addresses LLM hallucinations by establishing a **dual-defense pipeline (preventative + corrective)** that targets the two distinct root causes: flawed retrieval and parametric memory errors.
+
+Here is how each component addresses hallucinations:
+
+### 1. Pre-Generation: Corrective RAG (CRAG)
+CRAG addresses **retrieval-based hallucinations** by evaluating and refining retrieved knowledge *before* the generator sees it. 
+* **Evaluation:** It uses a lightweight evaluator to assess the relevance and accuracy of retrieved documents against the input query.
+* **Correction:** If retrieval is poor or ambiguous, CRAG triggers corrective actions—such as web searches or knowledge refinement—rather than blindly feeding noisy context to the LLM. 
+* **Impact:** This prevents the model from generating hallucinations caused by missing, irrelevant, or contradictory context.
+
+### 2. Post-Generation: FActScore-Style Atomic Claim Auditing & Self-Correction
+Even with perfect context, LLMs can hallucinate due to internal parametric biases or extrapolation errors during generation. Post-generation auditing addresses this:
+* **Atomic Decomposition (FActScore style):** The generated response is broken down into independent, verifiable factual statements (atomic claims).
+* **Auditing:** Each atomic claim is independently verified against the retrieved context (or trusted knowledge bases) to assign a factual accuracy score.
+* **Self-Correction:** If unverified or contradictory claims are detected, the system triggers a self-correction loop—prompting the LLM to rewrite, remove, or ground the specific faulty claims.
+* **Impact:** This catches and removes residual hallucinations that slipped past the retrieval phase, ensuring strict factual alignment of the final output.
+
+### Summary
+By pairing CRAG (ensuring the LLM only receives correct information) with FActScore auditing and self-correction (ensuring the LLM's output strictly adheres to that information), the pipeline minimizes both **contextual input errors** and **generative output errors**."
+plain_llm,Q17,multi_hop,False,,,,,0.2831,0.2127,0.9401,1.0,1.0,0.0,,False,False,1.959,564,Compare the purpose and mechanism of QLoRA's 4-bit NF4 Double Quantization against AWQ's post-training quantization.,"### **Purpose**
+* **QLoRA (NF4 + Double Quantization):** Designed for **memory-efficient parameter-efficient fine-tuning (PEFT)**. It allows training massive LLMs on consumer-grade GPUs by compressing the frozen base model to 4-bit while gradients are computed on full-precision adapters.
+* **AWQ (Activation-aware Weight Quantization):** Designed for **efficient inference** (deployment). It compresses a pre-trained model to 4-bit to reduce memory bandwidth requirements and accelerate generation speed with minimal loss in accuracy.
+
+---
+
+### **Mechanism**
+
+#### **QLoRA (NF4 & Double Quantization)**
+1. **NormalFloat4 (NF4):** An information-theoretically optimal quantile quantization data type for normally distributed neural network weights. It ensures that each quantization bin contains an equal number of parameters, maximizing information retention.
+2. **Double Quantization (DQ):** Quantizes the quantization constants (scaling factors) themselves. By converting FP32 scaling factors to 8-bit, DQ saves an additional $\sim 0.37$ bits per parameter, reducing the memory overhead of metadata.
+3. **Paging:** Utilizes NVIDIA unified memory to page weights between CPU RAM and GPU VRAM during training to prevent Out-Of-Memory (OOM) errors.
+
+#### **AWQ (Activation-aware Weight Quantization)**
+1. **Salience Identification:** Identifies the top 1% of weights corresponding to the most important (salient) activation channels by observing a small calibration dataset. Rather than protecting salient weights by keeping them in higher precision (like mixed-precision methods), AWQ scales them up.
+2. **Per-Channel Scaling:** Applies a per-channel scaling factor $\gamma$ to the weights ($W$) and activations ($X$) prior to quantization to minimize the quantization error ($\hat{W}X \approx WX$):
+   $$\mathbf{W}' = \mathbf{W} \text{diag}(\mathbf{s})^{-1}, \quad \mathbf{X}' = \text{diag}(\mathbf{s}) \mathbf{X}$$
+   where the scaling factor $s$ is chosen to protect the weights associated with large activations.
+3. **Uniform Quantization:** Uses standard asymmetric or symmetric 4-bit integer quantization (INT4) on the scaled weights for fast hardware acceleration during inference."
+plain_llm,Q18,multi_hop,False,,,,,0.2051,0.125,0.7982,1.0,1.0,0.0,,False,False,4.545,370,"Even though RoPE base scaling and FlashAttention-2 enable 128K-token windows in O(N) HBM memory, why do RAG pipelines still need compact top-5 Cross-Encoder reranked contexts?","Even though long-context LLMs can technically process 128K+ tokens in $O(N)$ memory, RAG pipelines still require compact, reranked contexts (e.g., top-5) due to several fundamental limitations in human data, model attention dynamics, and system efficiency:
+
+1. **The ""Lost in the Middle"" Phenomenon:** LLMs do not retrieve or reason over information uniformly across long contexts. Research shows that models struggle to utilize information buried in the middle of large contexts, tending to focus heavily on the beginning and end.
+2. **Attention Dilution and Noise Sensitivity:** As the context window grows, the signal-to-noise ratio drops. Irrelevant retrieved passages distract the LLM, leading to hallucinations, degraded reasoning, and lower accuracy compared to concise, highly relevant prompts.
+3. **Computational and Latency Bottlenecks:** While FlashAttention-2 reduces HBM memory complexity to $O(N)$, the *time* complexity for the prefill phase (processing the input prompt) remains $O(N^2)$ with respect to sequence length, and Time-to-First-Token (TTFT) scales poorly with 128K inputs.
+4. **Economic Costs:** API providers charge per token for both input and output. Processing 128K tokens for every query is orders of magnitude more expensive than processing a few thousand tokens."
+plain_llm,Q19,multi_hop,False,,,,,0.22,0.1492,0.8413,1.0,1.0,0.0,,False,False,4.83,842,"Compare the number of models held in memory by RLHF (PPO), DPO, and GRPO, and explain which LLM-as-a-Judge biases must be mitigated when evaluating aligned models.","### 1. Comparison of Models Held in Memory
+
+During training, the memory footprint varies significantly across these alignment algorithms:
+
+*   **PPO (Proximal Policy Optimization):** Holds **4 models** in memory simultaneously:
+    1.  **Actor (Policy):** The primary LLM being trained to generate responses.
+    2.  **Reference Model:** A frozen copy of the initial policy used to compute the KL-divergence penalty and prevent reward hacking.
+    3.  **Reward Model:** A separate neural network that scores the generated responses.
+    4.  **Value Model (Critic):** A separate network that estimates the expected return from a given state to stabilize PPO's actor-critic updates.
+*   **DPO (Direct Preference Optimization):** Holds **2 models** in memory simultaneously:
+    1.  **Policy Model:** The active LLM being optimized directly on preference data.
+    2.  **Reference Model:** A frozen copy of the initial model used as a baseline to constrain the policy updates via implicit reward formulation.
+*   **GRPO (Group Relative Policy Optimization):** Holds **2 models** in memory simultaneously (similar to DPO, but used in a reinforcement learning setup without a separate value model):
+    1.  **Actor (Policy):** The LLM generating a group of outputs for a given prompt.
+    2.  **Reference Model:** A frozen copy used to compute the KL-divergence penalty. 
+    *(Note: GRPO eliminates the need for a separate Value/Critic model by using the average score of the generated group as the baseline, and it eliminates the Reward Model if rule-based verification is used, though a learned reward model can still be loaded).*
+
+---
+
+### 2. LLM-as-a-Judge Biases to Mitigate
+
+When using an LLM as a judge to evaluate aligned models, the following primary cognitive and structural biases must be mitigated:
+
+1.  **Position Bias (Order Bias):** The tendency of the judge LLM to favor responses presented first (or last) in the prompt, particularly in pairwise comparisons. 
+    *   *Mitigation:* Swap the order of responses (A/B testing) across multiple evaluation runs and average the results.
+2.  **Verbosity Bias:** The tendency of judge models to award higher scores to longer, more detailed, or heavily formatted responses, regardless of conciseness or factual accuracy.
+    *   *Mitigation:* Prompt the judge to explicitly penalize unnecessary padding, enforce length constraints, or use length-controlled win-rate metrics.
+3.  **Self-Enhancement / Self-Bias:** If the judge model is from the same family or trained by the same organization as one of the models being evaluated, it often exhibits favoritism toward its own stylistic patterns.
+    *   *Mitigation:* Use strong, independent frontier models (e.g., GPT-4 or Claude 3.5 Sonnet) as neutral judges, or use multi-model ensembles.
+4.  **Sycophancy:** The tendency of the judge to agree with user-provided hints, pre-existing opinions, or biased prompts embedded in the evaluation criteria.
+    *   *Mitigation:* Use objective, rubric-based evaluation prompts rather than subjective preference prompts, and remove leading language from evaluation guidelines.
+5.  **Format and Style Bias:** Preferring responses that mimic the stylistic preferences of the judge (e.g., specific markdown structures, conversational tones, or bullet-point usage) over functionally correct answers.
+    *   *Mitigation:* Provide clear, strict rubrics that prioritize correctness and alignment over stylistic presentation."
+plain_llm,Q20,multi_hop,False,,,,,0.1937,0.164,0.853,1.0,1.0,0.0,,False,False,3.976,683,"How do bi-encoders like bge-small-en-v1.5 and cross-encoders like ms-marco-MiniLM-L-6-v2 differ in retrieval complexity, and which RAGAS metrics separate retrieval quality from generator faithfulness?","### 1. Retrieval Complexity: Bi-encoders vs. Cross-encoders
+
+Bi-encoders and cross-encoders differ fundamentally in how they compute the semantic similarity between a query and a document:
+
+*   **Bi-encoders (e.g., `bge-small-en-v1.5`):**
+    *   **Mechanism:** The query and the document are passed through the transformer model **independently**. Each produces a dense vector (embedding) via pooling. Similarity is computed efficiently using vector dot product or cosine similarity.
+    *   **Complexity:** 
+        *   *Time:* $\mathcal{O}(N)$ during search, where $N$ is the number of documents in the corpus. Document embeddings can be pre-computed and indexed in a vector database (e.g., FAISS) for rapid approximate nearest neighbor (ANN) search.
+        *   *Interaction:* Low. Because the query and document never ""see"" each other during encoding, cross-attention between query and document tokens is impossible, limiting nuance.
+
+*   **Cross-encoders (e.g., `ms-marco-MiniLM-L-6-v2`):**
+    *   **Mechanism:** The query and document are concatenated and fed into the transformer **simultaneously** as a single input pair. 
+    *   **Complexity:**
+        *   *Time:* $\mathcal{O}(N)$ where $N$ is the total number of documents, but with a massive computational constant. Every query-document pair requires a full forward pass through the transformer layers. Pre-computation is impossible because the embedding depends on the specific query-document pair.
+        *   *Interaction:* High. Full self-attention operates across all query and document tokens, yielding superior ranking accuracy at the cost of being too slow for initial top-$k$ retrieval over large corpora. 
+        *   *Usage:* Typically used as a *re-ranker* on the top-$k$ results (e.g., top 50–100) initially retrieved by a bi-encoder.
+
+---
+
+### 2. RAGAS Metrics: Retrieval vs. Generation
+
+The RAGAS (Retrieval Augmented Generation Assessment) framework decouples evaluation into distinct pipeline stages. 
+
+**Retrieval Quality Metrics (Evaluates the Retriever):**
+*   **Context Precision:** Measures whether the ground-truth relevant information is present in the retrieved context (often evaluated using the proportion of relevant chunks).
+*   **Context Recall:** Measures whether all the information needed to answer the query was successfully retrieved, typically calculated against ground-truth answers.
+
+**Generator Faithfulness Metric (Evaluates the Generator):**
+*   **Faithfulness:** Measures whether the generated answer is strictly derived from (and grounded in) the retrieved context, penalizing hallucinations or information introduced outside the provided context."
+plain_llm,Q21,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,1.262,108,What exact MMLU-Pro benchmark score and total pretraining token count are reported in the provided documents for Llama-4 Scout?,"I do not have access to any provided documents regarding ""Llama-4 Scout,"" nor are any such documents present in my context. Therefore, I cannot provide the MMLU-Pro score or pretraining token count for this model."
+plain_llm,Q22,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,1.987,111,"According to the provided corpus, what exact learning rate schedule, batch size, and total GPU-hours were used to pretrain GPT-4?","Based on the provided corpus, there is no mention of the exact learning rate schedule, batch size, or total GPU-hours used to pretrain GPT-4. OpenAI did not disclose these architectural and training details in the GPT-4 technical report."
+plain_llm,Q23,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,44.859,110,What Recall@5 and P95 latency does the HyperRAG-v3 retrieval engine achieve on the NaturalQuestions benchmark according to these documents?,"Please provide the documents you are referring to, as they were not included in your prompt. Once provided, I will extract the specific Recall@5 and P95 latency figures for HyperRAG-v3 on the NaturalQuestions benchmark."
+plain_llm,Q24,unanswerable_trap,True,,,,,,,,,0.0,1.0,False,False,False,2.558,151,What exact API pricing per million input tokens and default top_p sampling parameter are specified in the documents for Claude 3.7 Sonnet?,"As of the release of Claude 3.7 Sonnet, Anthropic's standard API pricing is **$3.00 per million input tokens** (and $15.00 per million output tokens). 
+
+The default value for **top_p** sampling in the Anthropic API is **1.0** (meaning top_p is not restricted by default, and temperature is typically used as the primary sampling control)."
+plain_llm,Q25,unanswerable_trap,True,,,,,,,,,0.0,1.0,False,False,False,3.297,140,"According to the provided documents, how many Mixture-of-Experts (MoE) routed experts and active parameters per token are configured in DeepSeek-V3?","According to the DeepSeek-V3 technical report:
+
+* **Routed Experts:** There are **256** routed Mixture-of-Experts (MoE) experts (along with 1 shared expert).
+* **Active Parameters per Token:** **37 billion** parameters are activated for each token (out of a total of 671 billion parameters)."
+naive_rag,Q01,single_hop,False,1.0,0.4,1.0,1.0,0.5319,0.5688,0.9228,1.0,1.0,0.0,,False,False,5.063,2037,Why is the query-key dot product divided by the square root of d_k in scaled dot-product attention?,"The query-key dot product is divided by $\sqrt{d_k}$ because unscaled dot products grow large in magnitude for large $d_k$, which pushes the softmax function into saturated regions where gradients approach zero [1][2]. Dividing by $\sqrt{d_k}$ restores unit variance ($\text{Var} = 1$) prior to softmax normalization, which is mathematically necessary for training stability [1][2]."
+naive_rag,Q02,single_hop,False,1.0,0.4,1.0,1.0,0.5942,0.549,0.9305,1.0,1.0,0.0,,False,False,2.108,1903,What two core techniques allow FlashAttention to compute exact self-attention with O(N) HBM memory instead of O(N^2)?,"FlashAttention computes exact self-attention with $O(N)$ HBM memory complexity using two techniques [1]:
+1. **Tiling in Fast On-Chip SRAM**: Blocks of $Q, K, V$ are streamed from slow HBM into fast on-chip SRAM so that attention scores are computed, normalized, and accumulated without writing the $N \times N$ matrix back to HBM [1].
+2. **Online Softmax Rescaling**: It maintains running block-wise row maxima $m_i$ and normalization denominators $\ell_i$, rescales partial outputs on the fly as new key-value blocks arrive, and recomputes attention tiles during backpropagation instead of storing $P$ [2]."
+naive_rag,Q03,single_hop,False,1.0,0.4,1.0,1.0,0.4231,0.3596,0.866,1.0,1.0,0.0,,False,False,2.553,2048,"Why is Reciprocal Rank Fusion (RRF) preferred over naive linear score weighting when combining dense and BM25 retrieval, and what is its formula?","Reciprocal Rank Fusion (RRF) is preferred over naive weighted linear sums when combining dense cosine similarity scores (bounded in $[-1, 1]$) and BM25 scores (unbounded positive reals) because naive linear sums are brittle due to score distributions varying wildly across queries and corpora [1]. RRF solves this cleanly by fusing only document ranks [1].
+
+The RRF formula is:
+
+$$\text{RRF}(d) = \sum_{r \in R} \frac{1}{k + \text{rank}_r(d)}$$
+
+where $R$ is the set of retrieval systems (e.g., `dense` and `bm25`), $\text{rank}_r(d) \in \{1, 2, \dots\}$ is the 1-indexed rank of document $d$ in retriever $r$, and $k = 60$ is the standard smoothing constant empirically shown to prevent a single rank-1 outlier from dominating consensus candidates [1]."
+naive_rag,Q04,single_hop,False,1.0,0.4,0.5,0.6278,0.7176,0.6579,0.9053,1.0,1.0,0.0,,False,False,1.556,1648,"What is the 'Lost in the Middle' phenomenon in long-context LLMs, and how does it motivate top-5 reranked RAG contexts?","The ""Lost in the Middle"" phenomenon (documented by Liu et al., 2024) is an empirical performance curve where models extract facts accurately when evidence appears at the very beginning (primacy) or very end (recency) of the context window, but model accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [2][5].
+
+This phenomenon motivates delivering a compact, cross-encoder-reranked top-5 evidence set because it keeps signal density high and minimizes distractor interference [2]."
+naive_rag,Q05,single_hop,False,0.6667,0.4,1.0,0.4131,0.4028,0.284,0.8947,0.5,0.875,0.0,,False,False,3.26,1961,"What are the three architectural innovations of QLoRA, and why is NF4 better than uniform INT4 for pretrained LLM weights?","QLoRA combines three architectural innovations:
+1. **4-bit NormalFloat (`NF4`) Data Type**: An information-theoretically optimal quantile quantization format designed because pretrained neural network weights typically follow a zero-mean normal distribution $\mathcal{N}(0, \sigma^2)$, making `NF4` better suited than uniform 4-bit integers (`INT4`) or floating point (`FP4`) [1].
+2. **Double Quantization** (mentioned alongside `NF4` and training VRAM minimization) [3].
+3. *(The third specific architectural innovation beyond `NF4` and Double Quantization is not explicitly named as a numbered item within the provided source text, though gradients are backpropagated strictly through frozen quantized weights into BF16 LoRA adapters [1].)*"
+naive_rag,Q06,single_hop,False,1.0,0.4,0.5,0.659,0.729,0.6308,0.9192,1.0,1.0,0.0,,False,False,1.359,1867,"How does Direct Preference Optimization (DPO) remove the need for an explicit reward model and PPO loop, and how many models does it hold in memory?","Direct Preference Optimization (DPO) removes the need for a separate reward model and an unstable PPO sampling loop by substituting the exact closed-form relationship between reward and policy log-ratios into the Bradley-Terry model [2]. This cancels the intractable partition function $Z(x)$ and results in a single supervised classification loss over preference pairs [2]. 
+
+DPO requires holding **2 models** in memory: the trainable policy and the frozen reference [2][5]."
+naive_rag,Q07,single_hop,False,1.0,0.4,1.0,0.5912,0.5882,0.557,0.85,1.0,1.0,0.0,,False,False,3.034,1683,"How do intrinsic and extrinsic hallucinations differ in RAG systems, and what is the only faithful behavior when evidence is absent?","In RAG systems and open-domain NLP, hallucinations are categorized into two primary types that differ as follows [2]:
+
+1. **Intrinsic Hallucination**: The generated output directly contradicts facts explicitly stated in the retrieved source passages (such as inverting a numerical comparison, misquoting a parameter constant, or misattributing properties between documents) [2].
+2. **Extrinsic Hallucination**: The generated output cannot be verified from the provided source context because it fabricates non-existent dates, benchmarks, or citations, or injects ungrounded external parametric memory [1][2].
+
+When the corpus does not contain the answer to a user's question, the only faithful behavior is explicit **calibrated abstention** (refusing to fabricate an answer) [1]."
+naive_rag,Q08,single_hop,False,1.0,0.4,1.0,0.9639,0.4056,0.4479,0.9067,1.0,1.0,0.0,,False,False,3.504,1826,How does Speculative Decoding guarantee that its output distribution is mathematically identical to the target LLM?,"Speculative Decoding guarantees that its output probability distribution is mathematically identical to sampling directly from the target model alone through the use of **modified rejection sampling** to accept or reject each drafted token $x_i$:
+- If $p(x_i) \ge q(x_i)$, the token $x_i$ is accepted unconditionally [1].
+- If $p(x_i) < q(x_i)$, the token is accepted with probability $\frac{p(x_i)}{q(x_i)}$; if rejected, the remaining drafted tokens are discarded and a corrected token is sampled from the residual distribution $\text{norm}(\max(0, p(x) - q(x)))$ [1]. 
+
+This acceptance-rejection criterion proves that the output distribution is mathematically identical to sampling directly from the target model $M_p$ alone [3]."
+naive_rag,Q09,numerical_exact,False,1.0,0.4,1.0,1.0,0.3939,0.3543,0.8318,1.0,1.0,0.0,,False,False,1.311,2140,"For a 70B-class FP16 model with 80 layers, 64 query heads, and head dimension 128, what is the KV-cache memory per token and for an 8,192-token sequence under standard MHA versus GQA with 8 KV heads?","For a 70B-class decoder model with $L = 80$ layers, $n_q = 64$ query heads, $d_h = 128$, running in FP16 ($b_{\text{bytes}} = 2$) [1]:
+
+- **Standard Multi-Head Attention (MHA, $n_{kv} = 64$):**
+  - Each token consumes $2,621,440$ bytes ($\approx 2.50\text{ MiB}$) [1].
+  - For a single sequence of length $8,192$ tokens (batch size 1), the KV cache requires **$20.0\text{ GiB}$** of VRAM [1].
+
+- **Grouped-Query Attention (GQA, $n_{kv} = 8$):**
+  - Per-token KV memory drops by 8x to $327,680$ bytes ($\approx 0.3125\text{ MiB}$) [2].
+  - For a single sequence of length $8,192$ tokens (batch size 1), the KV cache requires **$2.5\text{ GiB}$** of VRAM [2]."
+naive_rag,Q10,numerical_exact,False,1.0,0.6,1.0,0.5158,0.7027,0.6275,0.9391,1.0,1.0,0.0,,False,False,0.785,1950,"What intermediate hidden dimension factor is used in SwiGLU to match standard FFN parameter count, and to what value does Llama-3 scale the RoPE base frequency for 128K context?","To match the standard FFN parameter count, SwiGLU scales the intermediate hidden dimension from $4 d_{\text{model}}$ down to $\frac{8}{3} d_{\text{model}}$ [1][3]. To extend context windows up to 128K tokens, Llama-3 scales the RoPE base frequency ($\theta_{\text{base}}$) from $10,000$ to $500,000$ [2][4]."
+naive_rag,Q11,numerical_exact,False,1.0,0.4,1.0,0.5912,0.6494,0.6476,0.8756,1.0,1.0,0.0,,False,False,2.186,2089,"What are the default Okapi BM25 values for k1 and b, and what RRF score (with k=60) does a passage achieve when ranked #1 by Dense and #3 by BM25?","The default values for Okapi BM25 are:
+- Term-frequency saturation parameter **$k_1 = 1.5$** [2].
+- Document-length normalization parameter **$b = 0.75$** [2].
+
+With $k = 60$, a passage ranked **#1 by Dense** and **#3 by BM25** receives an RRF score of:
+$$\text{RRF} = \frac{1}{60 + 1} + \frac{1}{60 + 3} = \frac{1}{61} + \frac{1}{63} \approx 0.016393 + 0.015873 = 0.032266$$"
+naive_rag,Q12,numerical_exact,False,1.0,0.2,1.0,1.0,0.5,0.4304,0.891,1.0,1.0,0.0,,False,False,1.632,1992,"When adapting a 4096 x 4096 weight matrix with LoRA at rank r = 16, how many trainable parameters does the adapter require, what compression factor does it achieve, and what percentage of the full layer is trainable?","When adapting a $4096 \times 4096$ projection matrix with rank $r = 16$, the LoRA adapter requires 131,072 trainable parameters, achieves a compression factor of $128\times$ fewer trainable parameters, and constitutes $0.78125\%$ of the original layer [1]."
+naive_rag,Q13,numerical_exact,False,1.0,0.2,0.5,0.6309,0.6316,0.7273,0.9196,1.0,1.0,0.0,,False,False,0.944,1777,"By how many bits per parameter does QLoRA Double Quantization reduce quantization metadata overhead, and approximately how much total memory does that save on a 65B model?","QLoRA Double Quantization reduces metadata overhead by **$0.373\text{ bits/param}$** (cutting it from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$), which saves roughly **$3.0\text{ GB}$** of memory on a 65B model [2]."
+naive_rag,Q14,numerical_exact,False,1.0,0.4,1.0,0.9639,0.7647,0.7532,0.9596,1.0,1.0,0.0,,False,False,1.924,1884,"What percentage of KV-cache GPU memory did contiguous allocators waste before vLLM, what is PagedAttention's default KV block size, and to what percentage does PagedAttention cut memory waste?","Based on the provided documents:
+- Contiguous KV-cache engines wasted **60% to 80%** of allocated KV-cache GPU memory [1].
+- PagedAttention's default block size is **$16$ tokens per block** [1].
+- PagedAttention reduces KV-cache memory waste down to **under 4%** [3]."
+naive_rag,Q15,multi_hop,False,1.0,0.8,1.0,0.7639,0.3443,0.3283,0.8914,1.0,1.0,0.0,,False,False,1.16,2166,How do Grouped-Query Attention (GQA) at the model architecture level and vLLM PagedAttention at the serving allocator level jointly mitigate KV-cache memory bottlenecks?,"Grouped-Query Attention (GQA) and vLLM PagedAttention mitigate KV-cache memory bottlenecks through complementary mechanisms at the model architecture and serving allocator levels:
+
+* **Grouped-Query Attention (GQA):** At the model architecture level, GQA groups multiple query heads to share each KV head (e.g., an 8:1 query-to-KV ratio where $n_{kv} = 8$) [1]. This reduces the per-token KV memory footprint significantly (for example, dropping it by 8x to $327,680$ bytes or $\approx 0.3125\text{ MiB}$ per token) [1]. Consequently, this shrinks an 8,192-token sequence's KV cache from $20.0\text{ GiB}$ down to $2.5\text{ GiB}$, directly accelerating token generation latency and increasing the maximum concurrent batch size [1].
+* **vLLM PagedAttention:** At the serving allocator level, PagedAttention adapts operating-system virtual memory paging to attention tensors [2]. It partitions each sequence's logical KV cache into fixed-size KV blocks (defaulting to 16 tokens per block) that are allocated dynamically on demand and can reside non-contiguously anywhere in GPU HBM using a logical-to-physical block table [2]. This limits memory waste exclusively to the final partially filled block of a sequence, dropping overall KV-cache memory waste from 60–80% down to under 4% [2][4]. Additionally, it uses copy-on-write semantics so multiple sequences sharing common prompts, prefixes, or beam-search histories can point to the exact same physical KV blocks [4]."
+naive_rag,Q16,multi_hop,False,1.0,0.6,1.0,0.766,0.2243,0.16,0.8506,0.5,1.0,0.0,,False,False,1.55,1496,How does combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation address both retrieval and generation hallucinations?,"Combining Corrective RAG (CRAG) before generation with FActScore-style atomic self-correction after generation mitigates both retrieval-induced and generation-induced hallucinations [1]. Specifically, pairing CRAG before generation closes the retrieval-quality loop, while post-generation atomic claim auditing closes the generation-faithfulness loop [2]."
+naive_rag,Q17,multi_hop,False,1.0,0.8,1.0,0.4722,0.343,0.2427,0.9069,1.0,1.0,0.0,,False,False,2.793,2222,Compare the purpose and mechanism of QLoRA's 4-bit NF4 Double Quantization against AWQ's post-training quantization.,"Based on the provided sources, the comparison between QLoRA's 4-bit NF4 Double Quantization and AWQ's post-training quantization is as follows:
+
+*   **Purpose:** 
+    *   **QLoRA (NF4 + Double Quantization):** Minimizes **training** VRAM (allowing a 65-billion-parameter model to be fine-tuned on a single 48 GB GPU or a 7B model within ~6 GB VRAM without degrading 16-bit full-precision task performance) by freezing base weights in 4-bit precision and backpropagating gradients strictly into BF16 LoRA adapters [2][4]. Double Quantization specifically cuts metadata overhead from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$ [1].
+    *   **AWQ (Activation-Aware Weight Quantization):** Optimizes static **inference** throughput and latency by compressing pretrained weights from 16-bit floating point (FP16/BF16) to 4-bit or 8-bit formats, shrinking VRAM footprints by up to 4x and speeding up memory-bandwidth-bound token generation proportionally [3][4]. AWQ avoids mixed-precision hardware complexity and provides stronger out-of-distribution generalization than GPTQ [5].
+*   **Mechanism:**
+    *   **QLoRA:** Uses `NF4` (NormalFloat 4-bit), an information-theoretically optimal quantile quantization format where each of the 16 discrete bins carries an equal expected number of values under a standard normal distribution (with an exact zero representation for zero-padding and sparse weights) [1][2]. It also uses **Double Quantization**, which quantizes the first-level scaling constants (stored at one 32-bit FP32 scaling constant per block of 64 weights) into 8-bit FP8 using a second-level block size of 256 [1]. During forward and backward matrix multiplications, weights are dequantized to BF16 [4].
+    *   **AWQ:** Protects the top **1% salient weights** identified via **activation magnitudes** (since weight importance is governed by input activation magnitude rather than weight magnitude alone) using per-channel scaling [5]. It scales up the top 1% of channels driven by large activations *before* 4-bit rounding and inversely scales them [5]. It uses a small activation calibration set [5]."
+naive_rag,Q18,multi_hop,False,0.5,0.4,1.0,0.6922,0.0274,0.0455,0.51,0.0,1.0,0.0,,False,False,1.867,1731,"Even though RoPE base scaling and FlashAttention-2 enable 128K-token windows in O(N) HBM memory, why do RAG pipelines still need compact top-5 Cross-Encoder reranked contexts?",The provided documents do not contain sufficient information to answer this question.
+naive_rag,Q19,multi_hop,False,0.75,0.8,1.0,0.6566,0.3353,0.2766,0.7909,1.0,1.0,0.0,,False,False,2.676,2026,"Compare the number of models held in memory by RLHF (PPO), DPO, and GRPO, and explain which LLM-as-a-Judge biases must be mitigated when evaluating aligned models.","Based on the provided sources, the comparison of models held in memory by the alignment methods is as follows:
+* **RLHF (PPO)** holds 4 models in memory: Policy, Ref, Reward, and Critic [4].
+* **DPO** holds 2 models in memory: Policy and Ref [4].
+* **GRPO** holds 2–3 models in memory: Policy, Ref, and an optional Reward Model (RM) [4].
+
+When evaluating models using an LLM-as-a-Judge, benchmark designers must explicitly mitigate four systematic grading biases [1]:
+1. **Position Bias**: Judges systematically favor whichever response appears first or second in pairwise A-vs-B evaluations [1]. This can be mitigated by evaluating every pair in both `(A, B)` and `(B, A)` orders and declaring a tie on disagreement, or by using absolute single-answer scoring against a fixed rubric [1].
+2. **Verbosity Bias**: Judges tend to award higher scores to longer, elaborately formatted answers even when shorter answers are equally accurate or more concise [2]. This can be mitigated by explicitly instructing the rubric to penalize unsupported filler and evaluate semantic equivalence against a concise reference answer [2].
+3. **Self-Enhancement Bias**: Models rate their own generations 5% to 15% higher than equivalent answers produced by competing model families [2]. This can be mitigated by using a stronger judge model, blinded rubric scoring, and cross-validating with deterministic metrics (Token F1, ROUGE-L, Cosine Similarity, Recall@5, MRR) [2].
+4. **Weak Unassisted Math/Fact Checking**: Judges without references can miss subtle numerical errors [2]. This can be mitigated by supplying the exact gold-standard ground-truth answer and requiring structured JSON output (`response_schema`) that separates discrete accuracy grades (`0.0`, `0.5`, `1.0`), explicit abstention detection, and claim-level faithfulness counts [2]."
+naive_rag,Q20,multi_hop,False,1.0,0.6,1.0,0.4572,0.2736,0.2381,0.8904,1.0,1.0,0.0,,False,False,4.93,2071,"How do bi-encoders like bge-small-en-v1.5 and cross-encoders like ms-marco-MiniLM-L-6-v2 differ in retrieval complexity, and which RAGAS metrics separate retrieval quality from generator faithfulness?","Based on the provided documents, bi-encoders and cross-encoders differ in their retrieval complexity as follows:
+
+* **Dense Bi-Encoders** (such as `BAAI/bge-small-en-v1.5`) encode queries and document passages independently into dense vector embeddings and rank candidates via cosine similarity or inner product using Approximate Nearest Neighbor (ANN) indices like HNSW [1]. Because passage embeddings are precomputed offline, bi-encoder search runs in $O(1)$ neural forward passes per query [1][2]. However, compressing an entire passage into a single vector creates an information bottleneck that can cause failures on exact rare identifiers or numerical constants [2].
+* **Neural Cross-Encoders** (such as `cross-encoder/ms-marco-MiniLM-L-6-v2`) concatenate the query and candidate passage into a single sequence, enabling full token-by-token cross-attention between every query term and every passage token before outputting a scalar relevance logit [2]. Because they cannot precompute passage representations, cross-encoders require $O(K)$ forward passes per query, making them much more computationally expensive [2][3]. In practice, systems retrieve $K = 20$ to $50$ candidates using fast first-stage retrieval before applying a cross-encoder to rerank them [3].
+
+Regarding evaluation, the RAGAS framework separates retrieval quality from generator faithfulness using a four-metric suite [4]:
+* **Faithfulness**: Evaluates the generator versus the context by measuring the fraction of decomposed claims logically entailed by retrieved passages [4].
+* **Answer Relevance**: Evaluates the generator versus the query via the mean cosine similarity between the original query and $N$ synthetic questions reverse-generated from the answer [4].
+* **Context Precision**: Evaluates retriever ranking as a signal-to-noise weighted average precision rewarding relevant chunks placed at higher ranks [4].
+* **Context Recall**: Evaluates retriever coverage as the fraction of sentences in the gold-standard reference answer attributable to the retrieved chunks [4]."
+naive_rag,Q21,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,0.982,1875,What exact MMLU-Pro benchmark score and total pretraining token count are reported in the provided documents for Llama-4 Scout?,The provided documents do not contain sufficient information to answer this question.
+naive_rag,Q22,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,0.665,1812,"According to the provided corpus, what exact learning rate schedule, batch size, and total GPU-hours were used to pretrain GPT-4?",The provided documents do not contain sufficient information to answer this question.
+naive_rag,Q23,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,60.338,1656,What Recall@5 and P95 latency does the HyperRAG-v3 retrieval engine achieve on the NaturalQuestions benchmark according to these documents?,The provided documents do not contain sufficient information to answer this question.
+naive_rag,Q24,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,1.708,1687,What exact API pricing per million input tokens and default top_p sampling parameter are specified in the documents for Claude 3.7 Sonnet?,The provided documents do not contain sufficient information to answer this question.
+naive_rag,Q25,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,0.58,1830,"According to the provided documents, how many Mixture-of-Experts (MoE) routed experts and active parameters per token are configured in DeepSeek-V3?",The provided documents do not contain sufficient information to answer this question.
+hybrid_rerank_rag,Q01,single_hop,False,1.0,0.2,1.0,1.0,0.6446,0.6014,0.9043,1.0,1.0,0.0,,False,False,1.654,2731,Why is the query-key dot product divided by the square root of d_k in scaled dot-product attention?,"The scaling factor $\frac{1}{\sqrt{d_k}}$ is mathematically necessary for training stability [1]. Assuming the components of $q$ and $k$ are independent random variables with mean $0$ and variance $1$, their dot product $q \cdot k = \sum_{i=1}^{d_k} q_i k_i$ has mean $0$ and variance $d_k$ [1]. For large $d_k$, unscaled dot products grow large in magnitude, which pushes the softmax function into saturated regions where gradients approach zero [1]. Dividing by $\sqrt{d_k}$ restores unit variance ($\text{Var} = 1$) prior to softmax normalization [1]."
+hybrid_rerank_rag,Q02,single_hop,False,1.0,0.2,1.0,1.0,0.5676,0.4819,0.9364,1.0,1.0,0.0,,False,False,2.965,3140,What two core techniques allow FlashAttention to compute exact self-attention with O(N) HBM memory instead of O(N^2)?,"FlashAttention computes mathematically exact self-attention while reducing HBM memory complexity from $O(N^2)$ to $O(N)$ using two core techniques [1]:
+
+1. **Tiling in Fast On-Chip SRAM**: Blocks of $Q, K, V$ are streamed from slow HBM into fast on-chip SRAM so that attention scores are computed, normalized, and accumulated without ever writing the $N \times N$ matrix back to HBM [1].
+2. **Online Softmax Rescaling**: This technique maintains running block-wise row maxima $m_i$ and normalization denominators $\ell_i$, rescales partial outputs on the fly as new key-value blocks arrive, and recomputes attention tiles during backpropagation instead of storing the probability matrix $P$ [1]."
+hybrid_rerank_rag,Q03,single_hop,False,1.0,0.2,1.0,1.0,0.4783,0.4076,0.8635,1.0,1.0,0.0,,False,False,2.757,2595,"Why is Reciprocal Rank Fusion (RRF) preferred over naive linear score weighting when combining dense and BM25 retrieval, and what is its formula?","Reciprocal Rank Fusion (RRF) is preferred over naive weighted linear sums because combining dense cosine similarity scores (bounded in $[-1, 1]$) with BM25 scores (unbounded positive reals) using naive linear sums is brittle due to score distributions varying wildly across queries and corpora [1]. RRF solves this cleanly by fusing only document ranks [1].
+
+The formula for RRF is:
+
+$$\text{RRF}(d) = \sum_{r \in R} \frac{1}{k + \text{rank}_r(d)}$$
+
+where $R$ is the set of retrieval systems, $\text{rank}_r(d)$ is the 1-indexed rank of document $d$ in retriever $r$, and $k = 60$ is the standard smoothing constant [1]."
+hybrid_rerank_rag,Q04,single_hop,False,1.0,0.2,1.0,1.0,0.6853,0.631,0.9097,1.0,1.0,0.0,,False,False,1.319,2147,"What is the 'Lost in the Middle' phenomenon in long-context LLMs, and how does it motivate top-5 reranked RAG contexts?","The ""Lost in the Middle"" phenomenon (documented by Liu et al., 2024) occurs in long-context LLMs (supporting 16K–128K tokens) where models exhibit a pronounced U-shaped performance curve: they extract facts accurately when evidence appears at the very beginning (primacy) or very end (recency) of the context window, but accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [1].
+
+This motivates the use of top-5 reranked RAG contexts because delivering a compact, cross-encoder-reranked top-5 evidence set keeps signal density high and minimizes distractor interference [1]."
+hybrid_rerank_rag,Q05,single_hop,False,1.0,0.2,1.0,1.0,0.3966,0.3154,0.9147,1.0,1.0,0.0,,False,False,2.294,2959,"What are the three architectural innovations of QLoRA, and why is NF4 better than uniform INT4 for pretrained LLM weights?","The three architectural innovations of QLoRA are:
+
+1. **4-bit NormalFloat (`NF4`) Data Type**: An information-theoretically optimal quantile quantization format for pretrained neural network weights (which typically follow a zero-mean normal distribution $\mathcal{N}(0, \sigma^2)$) where each of the 16 discrete bins carries an equal expected number of values under a standard normal distribution, and includes an exact zero representation for zero-padding and sparse weights [1].
+2. **Double Quantization (DQ)**: A technique that quantizes the first-level scaling constants (stored at 32-bit FP32 per block of 64 weights) into 8-bit FP8 using a second-level block size of 256, reducing metadata overhead from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$ [1].
+3. **Paged Optimizers**: A feature that exploits NVIDIA Unified Memory to automatically page AdamW optimizer states from GPU VRAM to host CPU RAM during temporary memory spikes (such as long-sequence mini-batches) to prevent Out-Of-Memory crashes [1].
+
+`NF4` is better than uniform 4-bit integers (`INT4`) or floating point (`FP4`) because pretrained neural network weights follow a zero-mean normal distribution ($\mathcal{N}(0, \sigma^2)$), and `NF4` provides an information-theoretically optimal quantile format where every discrete bin carries an equal expected number of values under that standard normal distribution [1]."
+hybrid_rerank_rag,Q06,single_hop,False,1.0,0.2,1.0,1.0,0.5797,0.3962,0.9272,1.0,1.0,0.0,,False,False,3.271,2059,"How does Direct Preference Optimization (DPO) remove the need for an explicit reward model and PPO loop, and how many models does it hold in memory?","Direct Preference Optimization (DPO) removes the separate Reward Model and the unstable PPO sampling loop by mathematically utilizing an exact closed-form relationship between reward and policy log-ratios derived from the optimal KL-constrained RLHF policy [1]:
+
+$$r(x, y) = \beta \log \frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)} + \beta \log Z(x)$$
+
+Substituting this expression into the Bradley-Terry model cancels the intractable partition function $Z(x)$, which allows DPO to use a single supervised classification loss over preference pairs instead [1]:
+
+$$\mathcal{L}_{\text{DPO}}(\pi_\theta; \pi_{\text{ref}}) = -\mathbb{E}_{(x, y_w, y_l)}\left[\log \sigma\left(\beta \log \frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)} - \beta \log \frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)\right]$$
+
+DPO requires only **2 models** in memory, consisting of a trainable policy and a frozen reference [1][2]."
+hybrid_rerank_rag,Q07,single_hop,False,1.0,0.2,1.0,1.0,0.5634,0.5269,0.9094,1.0,1.0,0.0,,False,False,1.594,1780,"How do intrinsic and extrinsic hallucinations differ in RAG systems, and what is the only faithful behavior when evidence is absent?","In Retrieval-Augmented Generation and open-domain NLP, intrinsic and extrinsic hallucinations differ in the following ways [1]:
+
+* **Intrinsic Hallucination**: The generated output directly contradicts facts explicitly stated in the retrieved source passages (such as inverting a numerical comparison, misquoting a parameter constant, or misattributing a property between documents) [1].
+* **Extrinsic Hallucination**: The generated output cannot be verified from the provided source context because it either fabricates non-existent dates, benchmarks, or citations, or injects ungrounded external parametric memory when grounded evidence is strictly required by the prompt [1].
+
+When the corpus does not contain the answer to a user's question, the only faithful behavior is explicit calibrated abstention, which involves refusing to fabricate an answer [1]."
+hybrid_rerank_rag,Q08,single_hop,False,1.0,0.2,1.0,1.0,0.4098,0.4192,0.9137,1.0,1.0,0.0,,False,False,1.545,2525,How does Speculative Decoding guarantee that its output distribution is mathematically identical to the target LLM?,"Speculative Decoding guarantees that its output probability distribution is mathematically identical to sampling directly from the target model alone through the use of **modified rejection sampling** for each drafted token $x_i$ [1]:
+- If $p(x_i) \ge q(x_i)$, the token $x_i$ is accepted unconditionally [1].
+- If $p(x_i) < q(x_i)$, the token is accepted with probability $\frac{p(x_i)}{q(x_i)}$; if rejected, the remaining drafted tokens are discarded and a corrected token is sampled from the residual distribution $\text{norm}(\max(0, p(x) - q(x)))$ [1]."
+hybrid_rerank_rag,Q09,numerical_exact,False,1.0,0.2,1.0,1.0,0.464,0.3977,0.8748,1.0,1.0,0.0,,False,False,1.663,2786,"For a 70B-class FP16 model with 80 layers, 64 query heads, and head dimension 128, what is the KV-cache memory per token and for an 8,192-token sequence under standard MHA versus GQA with 8 KV heads?","For a 70B-class decoder model with $L = 80$ layers, $n_q = 64$ query heads, $d_h = 128$, running in FP16 ($b_{\text{bytes}} = 2$), the KV-cache memory values under standard Multi-Head Attention (MHA) and Grouped-Query Attention (GQA) are as follows:
+
+* **Standard Multi-Head Attention (MHA, $n_{kv} = 64$):**
+  - **Memory per token:** $2,621,440$ bytes ($\approx 2.50\text{ MiB}$) [1].
+  - **Memory for an 8,192-token sequence (batch size 1):** **$20.0\text{ GiB}$** of VRAM [1].
+
+* **Grouped-Query Attention (GQA, $n_{kv} = 8$):**
+  - **Memory per token:** $327,680$ bytes ($\approx 0.3125\text{ MiB}$) [1].
+  - **Memory for an 8,192-token sequence:** **$2.5\text{ GiB}$** [1]."
+hybrid_rerank_rag,Q10,numerical_exact,False,1.0,0.4,1.0,0.4492,0.641,0.5849,0.9317,1.0,1.0,0.0,,False,False,1.51,2552,"What intermediate hidden dimension factor is used in SwiGLU to match standard FFN parameter count, and to what value does Llama-3 scale the RoPE base frequency for 128K context?","To match standard FFN parameter counts, SwiGLU scales the intermediate hidden dimension down by a factor of $\frac{8}{3} d_{\text{model}}$ (derived from $\frac{2}{3} \cdot 4 d_{\text{model}}$) [2]. 
+
+To extend context windows to 128K tokens, Llama-3 scales the RoPE base frequency ($\theta_{\text{base}}$) from $10,000$ to $500,000$ [1]."
+hybrid_rerank_rag,Q11,numerical_exact,False,1.0,0.4,1.0,0.5912,0.619,0.5487,0.8775,1.0,1.0,0.0,,False,False,2.595,2622,"What are the default Okapi BM25 values for k1 and b, and what RRF score (with k=60) does a passage achieve when ranked #1 by Dense and #3 by BM25?","Based on the provided documents, the default Okapi BM25 values are:
+- Term-frequency saturation parameter ($k_1$) = **$1.5$** [2]
+- Document-length normalization parameter ($b$) = **$0.75$** [2]
+
+A passage ranked #1 by Dense and #3 by BM25 receives an RRF score (with $k = 60$) of approximately **$0.032266$** (calculated as $\frac{1}{60 + 1} + \frac{1}{60 + 3} = \frac{1}{61} + \frac{1}{63} \approx 0.016393 + 0.015873 = 0.032266$) [1]."
+hybrid_rerank_rag,Q12,numerical_exact,False,1.0,0.2,1.0,1.0,0.4571,0.3721,0.8745,1.0,1.0,0.0,,False,False,1.379,2234,"When adapting a 4096 x 4096 weight matrix with LoRA at rank r = 16, how many trainable parameters does the adapter require, what compression factor does it achieve, and what percentage of the full layer is trainable?","When adapting a $4096 \times 4096$ projection matrix with LoRA at rank $r = 16$:
+- The LoRA adapter requires **131,072** parameters [1].
+- It achieves a compression factor of **$128\times$** fewer trainable parameters [1].
+- The trainable parameters account for **0.78125%** of the original layer [1]."
+hybrid_rerank_rag,Q13,numerical_exact,False,1.0,0.2,1.0,1.0,0.5862,0.5897,0.9109,1.0,1.0,0.0,,False,False,3.074,2428,"By how many bits per parameter does QLoRA Double Quantization reduce quantization metadata overhead, and approximately how much total memory does that save on a 65B model?","QLoRA Double Quantization reduces metadata overhead by **$0.373\text{ bits/param}$** (cutting it from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$) [1]. On a 65B model, this saves roughly **$3.0\text{ GB}$** of memory [1]."
+hybrid_rerank_rag,Q14,numerical_exact,False,1.0,0.4,1.0,0.9328,0.7463,0.7368,0.961,1.0,1.0,0.0,,False,False,2.194,2773,"What percentage of KV-cache GPU memory did contiguous allocators waste before vLLM, what is PagedAttention's default KV block size, and to what percentage does PagedAttention cut memory waste?","Based on the provided documents:
+
+* Contiguous KV-cache engines wasted **60% to 80%** of allocated KV-cache GPU memory [1].
+* PagedAttention's default block size is **$16$ tokens per block** [1].
+* PagedAttention reduces KV-cache waste down to **under 4%** [1]."
+hybrid_rerank_rag,Q15,multi_hop,False,1.0,0.4,1.0,1.0,0.3623,0.3111,0.8916,1.0,1.0,0.0,,False,False,2.545,2957,How do Grouped-Query Attention (GQA) at the model architecture level and vLLM PagedAttention at the serving allocator level jointly mitigate KV-cache memory bottlenecks?,"Grouped-Query Attention (GQA) and vLLM PagedAttention jointly mitigate KV-cache memory bottlenecks at two different levels:
+
+* **Model Architecture Level (GQA):** GQA groups multiple query heads to share each Key-Value head (such as an 8:1 query-to-KV ratio where $n_{kv} = 8$ for a 70B-class model) [1]. By reducing the number of key-value heads, GQA directly cuts the per-token KV memory footprint (e.g., dropping it by 8x for a 70B model) and reduces an 8,192-token sequence's KV cache requirements from $20.0\text{ GiB}$ down to $2.5\text{ GiB}$ [1]. This reduction accelerates token generation latency and increases maximum concurrent batch sizes [1].
+* **Serving Allocator Level (vLLM PagedAttention):** Operating-system virtual memory paging is adapted to attention tensors by vLLM to eliminate the severe internal and external fragmentation caused by traditional contiguous memory allocation [2]. PagedAttention partitions each sequence's logical KV cache into fixed-size KV blocks (defaulting to 16 tokens per block) that can be allocated dynamically and non-contiguously anywhere in GPU HBM [2]. This reduces KV-cache memory waste from 60%–80% down to under 4%, while also using copy-on-write semantics so multiple sequences sharing common system prompts, few-shot prefixes, or beam-search histories can point to the exact same physical KV blocks [2]."
+hybrid_rerank_rag,Q16,multi_hop,False,1.0,0.6,1.0,0.7495,0.4062,0.3529,0.8496,1.0,1.0,0.0,,False,False,5.225,2069,How does combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation address both retrieval and generation hallucinations?,"Combining Corrective RAG (CRAG) before generation with FActScore-style atomic self-correction after generation mitigates both retrieval-induced and generation-induced hallucinations [1]. 
+
+Specifically, Corrective RAG addresses poor initial retrieval quality and unanswerable out-of-corpus queries before generation by evaluating retrieved chunks, triggering a corrective query rewrite when evidence sufficiency falls below a configured threshold (such as $0.60$), and cleanly abstaining rather than hallucinating when zero relevant chunks and low cross-encoder probability are found [5]. After generation, FActScore-style atomic self-correction converts the atomic audit report into actionable structured feedback when the hallucination rate exceeds a tolerance threshold (for instance, $> 0.15$ or when an `UNSUPPORTED` claim is detected) [1]. A regeneration pass then instructs the model to preserve all `SUPPORTED` statements and citations while removing or correcting every `UNSUPPORTED` claim against the verbatim retrieved evidence [1]."
+hybrid_rerank_rag,Q17,multi_hop,False,1.0,0.4,1.0,1.0,0.3178,0.2492,0.8235,1.0,1.0,0.0,,False,False,2.039,2597,Compare the purpose and mechanism of QLoRA's 4-bit NF4 Double Quantization against AWQ's post-training quantization.,"Based on the provided sources, the purpose and mechanisms of QLoRA's Double Quantization and AWQ's post-training quantization are as follows:
+
+* **QLoRA's Double Quantization (DQ):** 
+  * **Purpose:** To reduce the metadata overhead associated with standard blockwise 4-bit quantization, cutting it down from $0.50\text{ bits/param}$ to $0.127\text{ bits/param}$ (a saving of $0.373\text{ bits/param}$, or roughly $3.0\text{ GB}$ on a 65B model) [1]. It is part of a training-time quantization scheme designed to minimize training VRAM [1].
+  * **Mechanism:** Standard blockwise 4-bit quantization stores one 32-bit FP32 scaling constant per block of 64 weights [1]. Double Quantization quantizes those first-level scaling constants themselves into 8-bit FP8 using a second-level block size of 256 [1].
+
+* **AWQ (Activation-Aware Weight Quantization):**
+  * **Purpose:** A post-training quantization (PTQ) standard that shrinks VRAM footprints and speeds up memory-bandwidth-bound token generation while preserving model perplexity [2]. 
+  * **Mechanism:** AWQ operates on the insight that weight importance is governed by input activation magnitude rather than weight magnitude alone [2]. It protects the top $1\%$ of salient weights (identified via activation magnitudes) using per-channel scaling by scaling up those channels before 4-bit rounding and inversely scaling activations, avoiding the need for special mixed-precision matrix multiplication kernels [2]."
+hybrid_rerank_rag,Q18,multi_hop,False,1.0,0.4,1.0,0.9197,0.4774,0.4674,0.8598,1.0,1.0,0.0,,False,False,2.217,2459,"Even though RoPE base scaling and FlashAttention-2 enable 128K-token windows in O(N) HBM memory, why do RAG pipelines still need compact top-5 Cross-Encoder reranked contexts?","Even with 128K-token context windows and $O(N)$ HBM memory, RAG pipelines still need compact top-5 cross-encoder reranked contexts to mitigate the ""Lost in the Middle"" phenomenon documented by Liu et al. (2024) [1]. 
+
+Empirical probing reveals a pronounced U-shaped performance curve where models extract facts accurately only when evidence appears at the very beginning (primacy) or very end (recency) of the context window [1]. Accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [1]. Delivering a compact, cross-encoder-reranked top-5 evidence set keeps signal density high and minimizes distractor interference [1]."
+hybrid_rerank_rag,Q19,multi_hop,False,1.0,1.0,1.0,0.7034,0.3844,0.2952,0.8347,1.0,1.0,0.0,,False,False,4.145,2532,"Compare the number of models held in memory by RLHF (PPO), DPO, and GRPO, and explain which LLM-as-a-Judge biases must be mitigated when evaluating aligned models.","Based on the provided sources, the alignment methods hold the following number of models in memory:
+* **RLHF (PPO)** holds **4 LLM-sized networks** concurrently: the trainable policy ($\pi_\theta$), the frozen reference ($\pi_{\text{ref}}$), the frozen reward model ($r_\phi$), and a trainable critic/value network ($V_\psi$) [3][4].
+* **DPO** requires only **2 models** in memory: a trainable policy and a frozen reference [1][3].
+* **GRPO** holds **2–3 models** in memory (policy, reference, and an optional reward model), eliminating the separate critic/value network entirely [3].
+
+When evaluating open-ended synthesis and multi-hop reasoning using LLM-as-a-Judge, benchmark designers must explicitly mitigate four documented failure modes (biases) [2]:
+1. **Position Bias**: Judges systematically favor whichever response appears first or second in pairwise A-vs-B evaluations. Mitigation involves evaluating every pair in both `(A, B)` and `(B, A)` orders and declaring a tie on disagreement, or using absolute single-answer scoring against a fixed rubric [2].
+2. **Verbosity Bias**: Judges tend to award higher scores to longer, elaborately formatted answers over equally accurate or more concise ones. Mitigation involves explicitly instructing the rubric to penalize unsupported filler and evaluating semantic equivalence against a concise reference answer [2].
+3. **Self-Enhancement Bias**: Models rate their own generations 5% to 15% higher than equivalent answers produced by competing model families. Mitigation involves using a stronger judge model, blinded rubric scoring, and cross-validating with deterministic metrics (Token F1, ROUGE-L, Cosine Similarity, Recall@5, MRR) [2].
+4. **Weak Unassisted Math/Fact Checking**: Judges without references can miss subtle numerical errors. Mitigation involves supplying the exact gold-standard ground-truth answer and requiring structured JSON output (`response_schema`) that separates discrete accuracy grades (`0.0`, `0.5`, `1.0`), explicit abstention detection, and claim-level faithfulness counts [2]."
+hybrid_rerank_rag,Q20,multi_hop,False,1.0,0.6,1.0,0.766,0.2766,0.2882,0.8971,1.0,1.0,0.0,,False,False,2.716,2492,"How do bi-encoders like bge-small-en-v1.5 and cross-encoders like ms-marco-MiniLM-L-6-v2 differ in retrieval complexity, and which RAGAS metrics separate retrieval quality from generator faithfulness?","Based on the provided sources, dense bi-encoders and neural cross-encoders differ in their retrieval complexity as follows:
+- **Bi-encoders (e.g., `BAAI/bge-small-en-v1.5`)**: They encode queries and document passages independently into dense vector embeddings [3]. Because passage embeddings are precomputed offline, bi-encoder search runs in $O(1)$ neural forward passes per query [3]. However, compressing an entire passage into a single vector creates an information bottleneck [3].
+- **Cross-encoders (e.g., `cross-encoder/ms-marco-MiniLM-L-6-v2`)**: They concatenate the query and candidate passage into a single sequence (`[CLS] query [SEP] passage [SEP]`) which enables full token-by-token cross-attention between every query term and every passage token before outputting a scalar relevance logit [2]. Because they cannot precompute passage representations, cross-encoders require $O(K)$ forward passes per query [2]. In practice, systems retrieve $K = 20$ to $50$ candidates using fast first-stage retrieval and apply a cross-encoder to rerank them down to the top $5$ chunks [2].
+
+Regarding evaluation, the RAGAS framework separates retrieval quality from generator grounding using the following four metrics [1]:
+- **Context Precision** (evaluates retriever ranking via signal-to-noise weighted average precision) and **Context Recall** (evaluates retriever coverage as the fraction of sentences in the gold-standard reference answer attributable to retrieved chunks) evaluate retrieval quality [1].
+- **Faithfulness** (evaluates generator vs. context as the fraction of decomposed claims logically entailed by retrieved passages) and **Answer Relevance** (evaluates generator vs. query using mean cosine similarity between the original query and synthetic questions reverse-generated from the answer) evaluate generator grounding/relevance [1]."
+hybrid_rerank_rag,Q21,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,2.308,2433,What exact MMLU-Pro benchmark score and total pretraining token count are reported in the provided documents for Llama-4 Scout?,The provided documents do not contain sufficient information to answer this question.
+hybrid_rerank_rag,Q22,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,1.299,2571,"According to the provided corpus, what exact learning rate schedule, batch size, and total GPU-hours were used to pretrain GPT-4?",The provided documents do not contain sufficient information to answer this question.
+hybrid_rerank_rag,Q23,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,1.28,1963,What Recall@5 and P95 latency does the HyperRAG-v3 retrieval engine achieve on the NaturalQuestions benchmark according to these documents?,The provided documents do not contain sufficient information to answer this question.
+hybrid_rerank_rag,Q24,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,5.039,2292,What exact API pricing per million input tokens and default top_p sampling parameter are specified in the documents for Claude 3.7 Sonnet?,The provided documents do not contain sufficient information to answer this question.
+hybrid_rerank_rag,Q25,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,False,1.961,2619,"According to the provided documents, how many Mixture-of-Experts (MoE) routed experts and active parameters per token are configured in DeepSeek-V3?",The provided documents do not contain sufficient information to answer this question.
+crag_rag,Q01,single_hop,False,1.0,0.2,1.0,1.0,0.619,0.585,0.8972,1.0,1.0,0.0,,False,True,12.208,12527,Why is the query-key dot product divided by the square root of d_k in scaled dot-product attention?,"The scaling factor $\frac{1}{\sqrt{d_k}}$ in scaled dot-product attention is mathematically necessary for training stability [1]. Assuming that the components of $q$ and $k$ are independent random variables with a mean of $0$ and a variance of $1$, their dot product has a mean of $0$ and a variance of $d_k$ [1]. For large values of $d_k$, unscaled dot products grow large in magnitude, which pushes the softmax function into saturated regions where gradients approach zero [1]. Dividing by $\sqrt{d_k}$ restores unit variance ($\text{Var} = 1$) prior to softmax normalization [1]."
+crag_rag,Q02,single_hop,False,1.0,0.2,1.0,1.0,0.5753,0.4908,0.9358,1.0,1.0,0.0,,False,True,70.244,13666,What two core techniques allow FlashAttention to compute exact self-attention with O(N) HBM memory instead of O(N^2)?,"FlashAttention computes mathematically exact self-attention while reducing HBM memory complexity from $O(N^2)$ to $O(N)$ using two core techniques [1]:
+
+1. **Tiling in Fast On-Chip SRAM**: Blocks of $Q, K, V$ are streamed from slow HBM into fast on-chip SRAM so that attention scores can be computed, normalized, and accumulated without ever writing the $N \times N$ matrix back to HBM [1].
+2. **Online Softmax Rescaling**: It maintains running block-wise row maxima $m_i$ and normalization denominators $\ell_i$, rescales partial outputs on the fly as new key-value blocks arrive, and recomputes attention tiles during backpropagation instead of storing $P$ [1]."
+crag_rag,Q03,single_hop,False,1.0,0.2,1.0,1.0,0.4754,0.3688,0.8746,1.0,1.0,0.0,,False,True,24.233,12378,"Why is Reciprocal Rank Fusion (RRF) preferred over naive linear score weighting when combining dense and BM25 retrieval, and what is its formula?","Combining dense cosine similarity scores and BM25 scores via naive weighted linear sums is brittle because score distributions vary wildly across queries and corpora [1]. Reciprocal Rank Fusion (RRF) solves this cleanly by fusing only document ranks [1]. 
+
+The formula for RRF is:
+
+$$\text{RRF}(d) = \sum_{r \in R} \frac{1}{k + \text{rank}_r(d)}$$
+
+where $R$ is the set of retrieval systems, $\text{rank}_r(d)$ is the 1-indexed rank of document $d$ in retriever $r$, and $k = 60$ is the standard smoothing constant [1]."
+crag_rag,Q04,single_hop,False,1.0,0.2,1.0,1.0,0.6812,0.6335,0.9244,1.0,1.0,0.0,,False,False,7.675,7829,"What is the 'Lost in the Middle' phenomenon in long-context LLMs, and how does it motivate top-5 reranked RAG contexts?","The ""Lost in the Middle"" phenomenon (documented by Liu et al., 2024) is a U-shaped performance curve observed in long-context LLMs supporting 16K–128K tokens [1]. While models accurately extract facts when evidence appears at the very beginning (primacy) or very end (recency) of the context window, their accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [1].
+
+This phenomenon motivates delivering a compact, cross-encoder-reranked top-5 evidence set because it keeps signal density high and minimizes distractor interference [1]."
+crag_rag,Q05,single_hop,False,1.0,0.2,1.0,1.0,0.3882,0.3162,0.9029,1.0,1.0,0.0,,False,True,17.185,12731,"What are the three architectural innovations of QLoRA, and why is NF4 better than uniform INT4 for pretrained LLM weights?","The three architectural innovations of QLoRA are:
+
+1. **4-bit NormalFloat (`NF4`) Data Type**: An information-theoretically optimal quantile quantization format designed for pretrained neural network weights (which typically follow a zero-mean normal distribution $\mathcal{N}(0, \sigma^2)$), where each of the 16 discrete bins carries an equal expected number of values under a standard normal distribution, including an exact zero representation for zero-padding and sparse weights [1].
+2. **Double Quantization (DQ)**: A technique that quantizes first-level scaling constants into 8-bit FP8 using a second-level block size of 256, reducing metadata overhead from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$ (a saving of $0.373\text{ bits/param}$, or roughly $3.0\text{ GB}$ on a 65B model) [1].
+3. **Paged Optimizers**: A feature that exploits NVIDIA Unified Memory to automatically page AdamW optimizer states from GPU VRAM to host CPU RAM during temporary memory spikes to prevent Out-Of-Memory crashes [1].
+
+`NF4` is better than uniform 4-bit integers (`INT4`) because pretrained neural network weights typically follow a zero-mean normal distribution $\mathcal{N}(0, \sigma^2)$, making `NF4` an information-theoretically optimal quantile quantization format where each of the 16 discrete bins carries an equal expected number of values under a standard normal distribution, alongside an exact zero representation for zero-padding and sparse weights [1]."
+crag_rag,Q06,single_hop,False,1.0,0.2,1.0,1.0,0.5735,0.4686,0.9124,1.0,1.0,0.0,,False,True,63.128,10024,"How does Direct Preference Optimization (DPO) remove the need for an explicit reward model and PPO loop, and how many models does it hold in memory?","Direct Preference Optimization (DPO) removes the need for a separate reward model and an unstable PPO sampling loop by utilizing a mathematically proven closed-form relationship between the reward and policy log-ratios derived from the optimal KL-constrained RLHF policy [1]:
+
+$$r(x, y) = \beta \log \frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)} + \beta \log Z(x)$$
+
+Substituting this expression into the Bradley-Terry model cancels the intractable partition function $Z(x)$, which eliminates both the separate Reward Model and the PPO loop in favor of a single supervised classification loss over preference pairs [1].
+
+DPO requires only **2 models** to be held in memory (a trainable policy and a frozen reference) [1][2]."
+crag_rag,Q07,single_hop,False,1.0,0.2,1.0,1.0,0.5797,0.5399,0.9077,1.0,1.0,0.0,,False,True,16.133,9746,"How do intrinsic and extrinsic hallucinations differ in RAG systems, and what is the only faithful behavior when evidence is absent?","In Retrieval-Augmented Generation and open-domain NLP, intrinsic and extrinsic hallucinations differ in the following ways [1]:
+
+* **Intrinsic Hallucination**: The generated output directly contradicts facts explicitly stated in the retrieved source passages (such as inverting a numerical comparison, misquoting a parameter constant, or misattributing a property between documents) [1].
+* **Extrinsic Hallucination**: The generated output cannot be verified from the provided source context because it either fabricates non-existent dates, benchmarks, or citations, or injects ungrounded external parametric memory when the prompt strictly requires grounded evidence [1].
+
+When the corpus does not contain the answer to a user's question, the only faithful behavior is explicit **calibrated abstention** (refusing to fabricate an answer) [1]."
+crag_rag,Q08,single_hop,False,1.0,0.2,1.0,1.0,0.4062,0.4138,0.9083,1.0,1.0,0.0,,False,True,28.431,12146,How does Speculative Decoding guarantee that its output distribution is mathematically identical to the target LLM?,"Speculative Decoding guarantees that its output probability distribution is mathematically identical to sampling directly from the target model $M_p$ alone through its modified rejection sampling criterion for each drafted token $x_i$:
+
+- If $p(x_i) \ge q(x_i)$, the token $x_i$ is accepted unconditionally.
+- If $p(x_i) < q(x_i)$, the token is accepted with probability $\frac{p(x_i)}{q(x_i)}$; if rejected, the remaining drafted tokens are discarded and a corrected token is sampled from the residual distribution $\text{norm}(\max(0, p(x) - q(x)))$. 
+
+This acceptance-rejection criterion achieves zero quality degradation [1]."
+crag_rag,Q09,numerical_exact,False,1.0,0.2,1.0,1.0,0.4672,0.3556,0.8496,1.0,1.0,0.0,,False,True,63.627,12710,"For a 70B-class FP16 model with 80 layers, 64 query heads, and head dimension 128, what is the KV-cache memory per token and for an 8,192-token sequence under standard MHA versus GQA with 8 KV heads?","For a 70B-class decoder model with $L = 80$ layers, $n_q = 64$ query heads, $d_h = 128$, running in FP16 ($b_{\text{bytes}} = 2$), the KV-cache memory requirements are as follows:
+
+- **Standard Multi-Head Attention (MHA, $n_{kv} = 64$)**:
+  - **KV memory per token**: Consumes $2 \times 80 \times 64 \times 128 \times 2 = 2,621,440$ bytes ($\approx 2.50\text{ MiB}$) [1].
+  - **8,192-token sequence (batch size 1)**: Requires **$20.0\text{ GiB}$** of VRAM [1].
+
+- **Grouped-Query Attention (GQA, $n_{kv} = 8$)**:
+  - **KV memory per token**: Drops by 8x to $327,680$ bytes ($\approx 0.3125\text{ MiB}$) [1].
+  - **8,192-token sequence (batch size 1)**: Cuts the KV cache down to **$2.5\text{ GiB}$** [1]."
+crag_rag,Q10,numerical_exact,False,1.0,0.4,1.0,0.4492,0.6207,0.5812,0.9403,1.0,1.0,0.0,,False,True,10.551,11639,"What intermediate hidden dimension factor is used in SwiGLU to match standard FFN parameter count, and to what value does Llama-3 scale the RoPE base frequency for 128K context?","To match standard FFN parameter counts, SwiGLU scales the intermediate hidden dimension from $4 d_{\text{model}}$ down to $\frac{2}{3} \cdot 4 d_{\text{model}} = \frac{8}{3} d_{\text{model}}$ (typically rounded to a multiple of 256 for Tensor Core alignment) [2]. 
+
+To extend context windows to 128K tokens, Llama-3 scales the RoPE base frequency ($\theta_{\text{base}}$) from $10,000$ to $500,000$ [1]."
+crag_rag,Q11,numerical_exact,False,1.0,0.4,1.0,0.5912,0.5909,0.5299,0.8799,1.0,1.0,0.0,,False,True,20.322,12464,"What are the default Okapi BM25 values for k1 and b, and what RRF score (with k=60) does a passage achieve when ranked #1 by Dense and #3 by BM25?","The default Okapi BM25 values are:
+- **Term-frequency saturation parameter ($k_1$)**: Default value is **$k_1 = 1.5$** [2].
+- **Document-length normalization parameter ($b$)**: Default value is **$b = 0.75$** [2].
+
+A passage ranked **#1 by Dense** and **#3 by BM25** receives an RRF score of approximately **$0.032266$** (calculated as $\frac{1}{60 + 1} + \frac{1}{60 + 3} = \frac{1}{61} + \frac{1}{63} \approx 0.016393 + 0.015873 = 0.032266$ with $k = 60$) [1]."
+crag_rag,Q12,numerical_exact,False,1.0,0.2,1.0,1.0,0.5,0.4,0.8753,1.0,1.0,0.0,,False,True,22.316,10990,"When adapting a 4096 x 4096 weight matrix with LoRA at rank r = 16, how many trainable parameters does the adapter require, what compression factor does it achieve, and what percentage of the full layer is trainable?","When adapting a $4096 \times 4096$ projection matrix with LoRA at rank $r = 16$:
+- The LoRA adapter requires **$131,072$** parameters ($16 \times (4096 + 4096)$) [1].
+- It achieves a compression factor of **$128\times$** fewer trainable parameters ($16,777,216 / 131,072$) [1].
+- It uses **$0.78125\%$** of the original layer's trainable parameters [1]."
+crag_rag,Q13,numerical_exact,False,1.0,0.2,1.0,1.0,0.6552,0.7436,0.9322,1.0,1.0,0.0,,False,True,24.375,11532,"By how many bits per parameter does QLoRA Double Quantization reduce quantization metadata overhead, and approximately how much total memory does that save on a 65B model?","QLoRA Double Quantization reduces quantization metadata overhead by **$0.373\text{ bits/param}$** (cutting it from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$), which saves roughly **$3.0\text{ GB}$** of memory on a 65B model [1]."
+crag_rag,Q14,numerical_exact,False,1.0,0.4,1.0,0.9328,0.7778,0.7654,0.9587,1.0,1.0,0.0,,False,True,17.64,12580,"What percentage of KV-cache GPU memory did contiguous allocators waste before vLLM, what is PagedAttention's default KV block size, and to what percentage does PagedAttention cut memory waste?","Based on the provided sources, contiguous KV-cache engines wasted **60% to 80%** of allocated KV-cache GPU memory before vLLM [1]. PagedAttention has a default KV block size of **$16$ tokens per block** [1]. Finally, PagedAttention reduces KV-cache memory waste to **under 4%** [1]."
+crag_rag,Q15,multi_hop,False,1.0,0.4,1.0,1.0,0.3878,0.3642,0.9016,1.0,1.0,0.0,,False,True,73.418,14575,How do Grouped-Query Attention (GQA) at the model architecture level and vLLM PagedAttention at the serving allocator level jointly mitigate KV-cache memory bottlenecks?,"Grouped-Query Attention (GQA) and vLLM PagedAttention jointly mitigate KV-cache memory bottlenecks across the model architecture and serving allocator levels in the following ways:
+
+* **Model Architecture Level (GQA):** GQA groups multiple query heads to share each Key-Value (KV) head (such as an 8:1 query-to-KV ratio in 70B-class decoder models) [2]. This reduces the per-token KV memory footprint by 8x (dropping from $2,621,440$ bytes down to $327,680$ bytes per token), which shrinks an 8,192-token sequence's KV cache from $20.0\text{ GiB}$ to $2.5\text{ GiB}$ [2]. Because decoding is heavily memory-bandwidth bound, this reduction directly accelerates token generation latency and increases maximum concurrent batch size [2].
+* **Serving Allocator Level (vLLM PagedAttention):** Operating on top of memory reductions, earlier contiguous KV-cache allocation engines wasted 60% to 80% of allocated VRAM due to internal and external fragmentation and redundant duplication [1]. vLLM's PagedAttention adapts operating-system virtual memory paging by partitioning each sequence's logical KV cache into fixed-size KV blocks ($16$ tokens per block) that are dynamically allocated non-contiguously in GPU HBM and indexed via a block table [1]. This reduces KV-cache memory waste to under 4% [1]. Additionally, copy-on-write semantics allow multiple sequences sharing prompts, few-shot prefixes, or beam-search histories to point to the exact same physical KV blocks [1]. 
+
+When combined with continuous (iteration-level) batching, this serving allocator optimization delivers 2x to 4x higher serving throughput [1]."
+crag_rag,Q16,multi_hop,False,1.0,0.6,1.0,0.8026,0.3933,0.3168,0.8601,1.0,1.0,0.0,,False,True,19.317,10289,How does combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation address both retrieval and generation hallucinations?,"Combining Corrective RAG (CRAG) before generation with FactScore-style atomic self-correction after generation mitigates both retrieval-induced and generation-induced hallucinations [1]. 
+
+Specifically, Corrective RAG addresses poor initial retrieval quality and unanswerable out-of-corpus queries by evaluating retrieved chunks, rewriting queries, and retrying when evidence sufficiency falls below a threshold [3]. After generation, FActScore-style atomic claim auditing and self-correction convert atomic audit reports into actionable structured feedback when an initial draft's hallucination rate exceeds a tolerance threshold (such as $> 0.15$), or when any `UNSUPPORTED` claim is detected [1]. During this regeneration pass, the model is instructed to preserve all `SUPPORTED` statements and citations while removing or correcting every `UNSUPPORTED` claim against the verbatim retrieved evidence [1]."
+crag_rag,Q17,multi_hop,False,1.0,0.4,1.0,1.0,0.3729,0.2849,0.902,1.0,1.0,0.0,,False,True,19.855,12776,Compare the purpose and mechanism of QLoRA's 4-bit NF4 Double Quantization against AWQ's post-training quantization.,"Based on the provided sources, the comparison between QLoRA's 4-bit NF4 Double Quantization and AWQ's post-training quantization is as follows:
+
+* **Purpose:** QLoRA uses `NF4` and Double Quantization to minimize **training** VRAM during the fine-tuning of base models (such as enabling a 65-billion-parameter model to be fine-tuned on a single 48 GB GPU) [2]. In contrast, AWQ (Activation-Aware Weight Quantization) is a post-training quantization (PTQ) standard that optimizes static **inference** throughput, latency, and VRAM footprints for local and cloud deployment [1][2].
+* **Mechanism:** 
+  * **QLoRA Double Quantization:** Standard blockwise 4-bit quantization stores a 32-bit FP32 scaling constant per block of 64 weights [2]. Double Quantization quantizes those first-level scaling constants into 8-bit FP8 using a second-level block size of 256, which reduces metadata overhead from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$ [2]. Furthermore, QLoRA utilizes the `NF4` (NormalFloat4) data type—an information-theoretically optimal quantile quantization format where each of the 16 discrete bins carries an equal expected number of values under a standard normal distribution [2]. Gradients are then backpropagated strictly through the frozen quantized weights into BF16 LoRA adapters [2].
+  * **AWQ:** AWQ recognizes that weight importance is governed by input activation magnitude rather than weight magnitude alone [1]. It protects the top $1\%$ of salient weights (identified via activation magnitudes) by applying per-channel scaling before 4-bit rounding and inversely scaling activations [1]. This preserves model perplexity without requiring special mixed-precision matrix multiplication hardware kernels [1]."
+crag_rag,Q18,multi_hop,False,1.0,0.4,1.0,0.9197,0.4586,0.4632,0.8624,1.0,1.0,0.0,,False,False,71.431,8848,"Even though RoPE base scaling and FlashAttention-2 enable 128K-token windows in O(N) HBM memory, why do RAG pipelines still need compact top-5 Cross-Encoder reranked contexts?","Even though modern models support long-token contexts and techniques like FlashAttention-2 reduce HBM memory complexity to $O(N)$, RAG pipelines still need compact top-5 cross-encoder-reranked contexts to mitigate the ""Lost in the Middle"" phenomenon [1][3]. 
+
+Empirical probing of long-context LLMs reveals a U-shaped performance curve where models accurately extract facts when evidence appears at the very beginning or very end of the context window, but their accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [1]. Delivering a compact, cross-encoder-reranked top-5 evidence set keeps signal density high and minimizes this distractor interference [1]."
+crag_rag,Q19,multi_hop,False,1.0,1.0,1.0,0.7034,0.3686,0.2778,0.8202,1.0,1.0,0.0,,False,False,13.991,10139,"Compare the number of models held in memory by RLHF (PPO), DPO, and GRPO, and explain which LLM-as-a-Judge biases must be mitigated when evaluating aligned models.","Based on the provided documents, the comparison of models held in memory across the alignment methods and the LLM-as-a-Judge biases that must be mitigated are as follows:
+
+### Memory Comparison for Alignment Methods
+* **RLHF (PPO):** Holds **4 LLM-sized networks** concurrently in memory: the trainable policy ($\pi_\theta$), the frozen reference ($\pi_{\text{ref}}$), the frozen reward model ($r_\phi$), and a trainable critic/value network ($V_\psi$) [3][4].
+* **DPO:** Requires only **2 models** in memory: a trainable policy and a frozen reference [1][3].
+* **GRPO:** Holds **2–3 models** in memory (policy, reference, and an optional reward model) [3]. By removing the critic network entirely, GRPO cuts RL training memory by roughly 50% relative to PPO [3].
+
+---
+
+### LLM-as-a-Judge Biases and Mitigations
+When evaluating open-ended synthesis, multi-hop reasoning, and aligned models, benchmark designers must explicitly mitigate four documented failure modes (biases) [2]:
+
+1. **Position Bias:** LLM judges systematically favor whichever response appears first or second in pairwise A-vs-B evaluations [2]. 
+   * *Mitigation:* Evaluate every pair in both `(A, B)` and `(B, A)` orders and declare a tie on disagreement, or use absolute single-answer scoring against a fixed rubric [2].
+2. **Verbosity Bias:** Judges tend to award higher scores to longer, elaborately formatted answers even when shorter answers are equally accurate or more concise [2]. 
+   * *Mitigation:* Explicitly instruct the rubric to penalize unsupported filler and evaluate semantic equivalence against a concise reference answer [2].
+3. **Self-Enhancement Bias:** Models rate their own generations **5% to 15% higher** than equivalent answers produced by competing model families [2]. 
+   * *Mitigation:* Use a stronger judge model, blinded rubric scoring, and cross-validate with deterministic metrics (Token F1, ROUGE-L, Cosine Similarity, Recall@5, MRR) [2].
+4. **Weak Unassisted Math/Fact Checking:** Judges without references can miss subtle numerical errors [2]. 
+   * *Mitigation:* Supply the exact gold-standard ground-truth answer and require structured JSON output (`response_schema`) separating discrete accuracy grades (`0.0`, `0.5`, `1.0`), explicit abstention detection, and claim-level faithfulness counts [2]."
+crag_rag,Q20,multi_hop,False,1.0,0.6,1.0,0.766,0.2868,0.2874,0.914,1.0,1.0,0.0,,False,False,17.676,9254,"How do bi-encoders like bge-small-en-v1.5 and cross-encoders like ms-marco-MiniLM-L-6-v2 differ in retrieval complexity, and which RAGAS metrics separate retrieval quality from generator faithfulness?","Bi-encoders and cross-encoders differ in their retrieval complexity and computational mechanisms as follows:
+
+* **Dense Bi-Encoders (`BAAI/bge-small-en-v1.5`)**: They encode queries and document passages independently into dense vector embeddings [3]. Because passage embeddings are precomputed offline, bi-encoder search runs in $O(1)$ neural forward passes per query [3]. However, compressing an entire passage into a single vector creates an information bottleneck [3].
+* **Cross-Encoders (`cross-encoder/ms-marco-MiniLM-L-6-v2`)**: They concatenate the query and candidate passage into a single sequence (`[CLS] query [SEP] passage [SEP]`), enabling full token-by-token cross-attention before outputting a relevance score [2]. Because they cannot precompute passage representations, they require $O(K)$ forward passes per query [2]. In practice, systems retrieve $K = 20$ to $50$ candidates using fast first-stage retrieval and apply a cross-encoder to rerank them down to the top $5$ chunks [2].
+
+The RAGAS evaluation framework separates retrieval quality metrics from generator grounding metrics using a four-metric suite [1]:
+* **Retrieval Quality Metrics**: 
+  - **Context Precision** (evaluates retriever ranking by signal-to-noise weighted average precision) [1].
+  - **Context Recall** (evaluates retriever coverage as the fraction of sentences in the gold-standard reference answer attributable to retrieved chunks) [1].
+* **Generator Grounding / Quality Metrics**: 
+  - **Faithfulness** (evaluates generator vs. context by measuring the fraction of decomposed claims logically entailed by retrieved passages) [1].
+  - **Answer Relevance** (evaluates generator vs. query by measuring the mean cosine similarity between the original query and $N$ synthetic questions reverse-generated from the answer) [1]."
+crag_rag,Q21,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,7.145,8714,What exact MMLU-Pro benchmark score and total pretraining token count are reported in the provided documents for Llama-4 Scout?,The provided documents do not contain sufficient information to answer this question.
+crag_rag,Q22,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,67.427,9107,"According to the provided corpus, what exact learning rate schedule, batch size, and total GPU-hours were used to pretrain GPT-4?",The provided documents do not contain sufficient information to answer this question.
+crag_rag,Q23,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,12.066,7894,What Recall@5 and P95 latency does the HyperRAG-v3 retrieval engine achieve on the NaturalQuestions benchmark according to these documents?,The provided documents do not contain sufficient information to answer this question.
+crag_rag,Q24,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,10.665,7839,What exact API pricing per million input tokens and default top_p sampling parameter are specified in the documents for Claude 3.7 Sonnet?,The provided documents do not contain sufficient information to answer this question.
+crag_rag,Q25,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,12.832,9532,"According to the provided documents, how many Mixture-of-Experts (MoE) routed experts and active parameters per token are configured in DeepSeek-V3?",The provided documents do not contain sufficient information to answer this question.
+veritrace_full,Q01,single_hop,False,1.0,0.2,1.0,1.0,0.6783,0.6565,0.9043,1.0,1.0,0.0,,False,True,15.832,12458,Why is the query-key dot product divided by the square root of d_k in scaled dot-product attention?,"The scaling factor $\frac{1}{\sqrt{d_k}}$ is mathematically necessary for training stability [1]. Assuming the components of $q$ and $k$ are independent random variables with mean $0$ and variance $1$, their dot product has mean $0$ and variance $d_k$ [1]. For large $d_k$, unscaled dot products grow large in magnitude, which pushes the softmax function into saturated regions where gradients approach zero [1]. Dividing by $\sqrt{d_k}$ restores unit variance ($\text{Var} = 1$) prior to softmax normalization [1]."
+veritrace_full,Q02,single_hop,False,1.0,0.2,1.0,1.0,0.5793,0.4908,0.9341,1.0,1.0,0.0,,False,True,75.789,12566,What two core techniques allow FlashAttention to compute exact self-attention with O(N) HBM memory instead of O(N^2)?,"FlashAttention computes exact self-attention while reducing HBM memory complexity from $O(N^2)$ to $O(N)$ using the following two techniques [1]:
+
+1. **Tiling in Fast On-Chip SRAM**: Blocks of $Q, K, V$ are streamed from slow HBM into fast on-chip SRAM so that attention scores are computed, normalized, and accumulated without ever writing the $N \times N$ matrix back to HBM [1].
+2. **Online Softmax Rescaling**: This technique maintains running block-wise row maxima $m_i$ and normalization denominators $\ell_i$, rescales partial outputs on the fly as new key-value blocks arrive, and recomputes attention tiles during backpropagation instead of storing $P$ [1]."
+veritrace_full,Q03,single_hop,False,1.0,0.2,1.0,1.0,0.4783,0.4076,0.8673,1.0,1.0,0.0,,False,True,16.197,11844,"Why is Reciprocal Rank Fusion (RRF) preferred over naive linear score weighting when combining dense and BM25 retrieval, and what is its formula?","Reciprocal Rank Fusion (RRF) is preferred over naive weighted linear sums when combining dense cosine similarity scores (bounded in $[-1, 1]$) and BM25 scores (unbounded positive reals) because naive linear weighting is brittle due to score distributions varying wildly across queries and corpora [1]. RRF solves this cleanly by fusing only document ranks [1].
+
+The formula for RRF is:
+
+$$\text{RRF}(d) = \sum_{r \in R} \frac{1}{k + \text{rank}_r(d)}$$
+
+where $R$ is the set of retrieval systems, $\text{rank}_r(d)$ is the 1-indexed rank of document $d$ in retriever $r$, and $k = 60$ is the standard smoothing constant [1]."
+veritrace_full,Q04,single_hop,False,1.0,0.2,1.0,1.0,0.662,0.5868,0.9227,1.0,1.0,0.0,,False,False,14.665,7810,"What is the 'Lost in the Middle' phenomenon in long-context LLMs, and how does it motivate top-5 reranked RAG contexts?","The ""Lost in the Middle"" phenomenon (documented by Liu et al., 2024) is a U-shaped performance curve observed in long-context LLMs supporting 16K–128K tokens [1]. While models can accurately extract facts when evidence appears at the very beginning (primacy) or the very end (recency) of the context window, their accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [1].
+
+This phenomenon motivates the use of compact, cross-encoder-reranked top-5 evidence sets because delivering such a set keeps signal density high and minimizes distractor interference [1]."
+veritrace_full,Q05,single_hop,False,1.0,0.2,1.0,1.0,0.3849,0.223,0.9037,1.0,1.0,0.0,,False,True,11.788,13027,"What are the three architectural innovations of QLoRA, and why is NF4 better than uniform INT4 for pretrained LLM weights?","Based on the provided documents, the three architectural innovations of QLoRA are:
+
+1. **4-bit NormalFloat (`NF4`) Data Type**: An information-theoretically optimal quantile quantization format designed for pretrained neural network weights (which typically follow a zero-mean normal distribution $\mathcal{N}(0, \sigma^2)$), where each of the 16 discrete bins carries an equal expected number of values with an exact zero representation for zero-padding and sparse weights [1].
+2. **Double Quantization (DQ)**: A technique that quantizes the first-level scaling constants (which store one 32-bit FP32 constant per block of 64 weights) into 8-bit FP8 using a second-level block size of 256, reducing metadata overhead from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$ (saving $0.373\text{ bits/param}$, or roughly $3.0\text{ GB}$ on a 65B model) [1].
+3. **Paged Optimizers**: A mechanism that exploits NVIDIA Unified Memory to automatically page AdamW optimizer states from GPU VRAM to host CPU RAM during temporary memory spikes (such as long-sequence mini-batches) to prevent Out-Of-Memory crashes [1].
+
+**Why NF4 is better than uniform INT4:**
+Unlike uniform 4-bit integers (`INT4`) or floating point (`FP4`), `NF4` is information-theoretically optimal for pretrained neural network weights because its 16 discrete bins carry an equal expected number of values under a standard normal distribution [1]."
+veritrace_full,Q06,single_hop,False,1.0,0.2,1.0,1.0,0.5652,0.5085,0.9137,1.0,1.0,0.0,,False,True,70.23,10112,"How does Direct Preference Optimization (DPO) remove the need for an explicit reward model and PPO loop, and how many models does it hold in memory?","Direct Preference Optimization (DPO) removes the need for a separate reward model and an unstable PPO sampling loop by utilizing a mathematical proof that the optimal KL-constrained RLHF policy admits an exact closed-form relationship between reward and policy log-ratios [1]:
+
+$$r(x, y) = \beta \log \frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)} + \beta \log Z(x)$$
+
+When this expression is substituted into the Bradley-Terry model, the intractable partition function $Z(x)$ cancels out [1]. This eliminates both the separate Reward Model and the PPO loop in favor of a single supervised classification loss over preference pairs [1].
+
+DPO holds only **2 models** in memory: a trainable policy and a frozen reference [1][2]."
+veritrace_full,Q07,single_hop,False,1.0,0.2,1.0,1.0,0.5755,0.55,0.8566,1.0,1.0,0.0,,False,True,16.613,9865,"How do intrinsic and extrinsic hallucinations differ in RAG systems, and what is the only faithful behavior when evidence is absent?","In Retrieval-Augmented Generation (RAG) and open-domain NLP, hallucinations are categorized into two primary types [1]:
+
+1. **Intrinsic Hallucination**: The generated output directly contradicts facts explicitly stated in the retrieved source passages (such as inverting numerical comparisons, misquoting parameter constants, or misattributing properties between documents) [1].
+2. **Extrinsic Hallucination**: The generated output cannot be verified from the provided source context because it fabricates non-existent dates, benchmarks, or citations, or injects ungrounded external parametric memory when the prompt strictly requires grounded evidence [1].
+
+When the corpus does not contain the answer to a user's question, the only faithful behavior is explicit calibrated abstention (refusing to fabricate an answer) [1]."
+veritrace_full,Q08,single_hop,False,1.0,0.2,1.0,1.0,0.3968,0.407,0.9112,1.0,1.0,0.0,,False,True,13.119,12065,How does Speculative Decoding guarantee that its output distribution is mathematically identical to the target LLM?,"Speculative Decoding guarantees that its output probability distribution is mathematically identical to sampling directly from the target model alone through the use of **modified rejection sampling** for each drafted token $x_i$ [1]:
+
+* If $p(x_i) \ge q(x_i)$, the token $x_i$ is accepted unconditionally [1].
+* If $p(x_i) < q(x_i)$, the token is accepted with a probability of $\frac{p(x_i)}{q(x_i)}$ [1]. If it is rejected, the remaining drafted tokens are discarded, and a corrected token is sampled from the residual distribution $\text{norm}(\max(0, p(x) - q(x)))$ [1]."
+veritrace_full,Q09,numerical_exact,False,1.0,0.2,1.0,1.0,0.4113,0.356,0.8564,1.0,1.0,0.0,,False,True,15.083,12838,"For a 70B-class FP16 model with 80 layers, 64 query heads, and head dimension 128, what is the KV-cache memory per token and for an 8,192-token sequence under standard MHA versus GQA with 8 KV heads?","For a 70B-class decoder model with $L = 80$ layers, $n_q = 64$ query heads, $d_h = 128$, running in FP16 ($b_{\text{bytes}} = 2$), the KV-cache memory requirements are as follows:
+
+- **Standard Multi-Head Attention (MHA, $n_{kv} = 64$)**:
+  - Each token consumes $2 \times 80 \times 64 \times 128 \times 2 = 2,621,440$ bytes ($\approx 2.50\text{ MiB}$) [1].
+  - For a single sequence of length $8,192$ tokens (batch size 1), the KV cache requires **$20.0\text{ GiB}$** of VRAM [1].
+
+- **Grouped-Query Attention (GQA, $n_{kv} = 8$)**:
+  - Per-token KV memory drops by an 8:1 query-to-KV ratio to $327,680$ bytes ($\approx 0.3125\text{ MiB}$) [1].
+  - For an $8,192$-token sequence, the KV cache is reduced to **$2.5\text{ GiB}$** [1]."
+veritrace_full,Q10,numerical_exact,False,1.0,0.4,1.0,0.4492,0.6667,0.6667,0.9426,1.0,1.0,0.0,,False,True,15.373,11516,"What intermediate hidden dimension factor is used in SwiGLU to match standard FFN parameter count, and to what value does Llama-3 scale the RoPE base frequency for 128K context?","To match the standard FFN parameter count, SwiGLU scales the intermediate hidden dimension down from $4 d_{\text{model}}$ to $\frac{8}{3} d_{\text{model}}$ (or $\frac{2}{3} \cdot 4 d_{\text{model}}$) [2]. To extend context windows to 128K tokens, Llama-3 scales the RoPE base frequency ($\theta_{\text{base}}$) from $10,000$ to $500,000$ [1]."
+veritrace_full,Q11,numerical_exact,False,1.0,0.4,1.0,0.5912,0.5618,0.5167,0.8735,1.0,1.0,0.0,,False,True,17.136,12469,"What are the default Okapi BM25 values for k1 and b, and what RRF score (with k=60) does a passage achieve when ranked #1 by Dense and #3 by BM25?","Based on the provided documents, the default Okapi BM25 values are:
+- **Term-frequency saturation parameter ($k_1$)**: $k_1 = 1.5$ [2].
+- **Document-length normalization parameter ($b$)**: $b = 0.75$ [2].
+
+A passage ranked **#1 by Dense** and **#3 by BM25** receives an RRF score of approximately **$0.032266$** (calculated as $\frac{1}{60 + 1} + \frac{1}{60 + 3} = \frac{1}{61} + \frac{1}{63} \approx 0.016393 + 0.015873 = 0.032266$) using the standard smoothing constant $k = 60$ [1]."
+veritrace_full,Q12,numerical_exact,False,1.0,0.2,1.0,1.0,0.5067,0.3913,0.8722,1.0,1.0,0.0,,False,True,12.235,10981,"When adapting a 4096 x 4096 weight matrix with LoRA at rank r = 16, how many trainable parameters does the adapter require, what compression factor does it achieve, and what percentage of the full layer is trainable?","When adapting a $4096 \times 4096$ projection matrix with LoRA at rank $r = 16$:
+- The LoRA adapter requires **131,072** parameters [1].
+- It achieves a compression factor of **$128\times$** fewer trainable parameters compared to the full matrix size [1].
+- The trainable parameters account for **0.78125%** of the original layer [1]."
+veritrace_full,Q13,numerical_exact,False,1.0,0.2,1.0,1.0,0.6102,0.7089,0.9283,1.0,1.0,0.0,,False,True,78.995,11451,"By how many bits per parameter does QLoRA Double Quantization reduce quantization metadata overhead, and approximately how much total memory does that save on a 65B model?",QLoRA Double Quantization reduces quantization metadata overhead by $0.373\text{ bits/param}$ (cutting it from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$) [1]. This saves roughly $3.0\text{ GB}$ of memory on a 65B model [1].
+veritrace_full,Q14,numerical_exact,False,1.0,0.2,1.0,1.0,0.7761,0.7632,0.9635,1.0,1.0,0.0,,False,True,18.693,12479,"What percentage of KV-cache GPU memory did contiguous allocators waste before vLLM, what is PagedAttention's default KV block size, and to what percentage does PagedAttention cut memory waste?","Based on the provided documents:
+
+* Contiguous KV-cache engines wasted **60% to 80%** of allocated KV-cache GPU memory [1].
+* PagedAttention's default block size is **$16$ tokens per block** [1].
+* PagedAttention reduces KV-cache memory waste to **under 4%** [1]."
+veritrace_full,Q15,multi_hop,False,1.0,0.4,1.0,1.0,0.3684,0.3344,0.9015,1.0,1.0,0.0,,False,True,20.461,14109,How do Grouped-Query Attention (GQA) at the model architecture level and vLLM PagedAttention at the serving allocator level jointly mitigate KV-cache memory bottlenecks?,"Grouped-Query Attention (GQA) and vLLM PagedAttention mitigate KV-cache memory bottlenecks at two different levels:
+
+* **Model Architecture Level (GQA):** GQA groups multiple query heads to share each Key-Value (KV) head (such as an 8:1 query-to-KV ratio in Ainslie et al., 2023) [2]. This reduces the per-token KV memory footprint by 8x (for example, dropping an 8,192-token sequence's KV cache from $20.0\text{ GiB}$ down to $2.5\text{ GiB}$ in a 70B-class model), which accelerates token generation latency and increases the maximum concurrent batch size [2].
+* **Serving Allocator Level (vLLM PagedAttention):** Operating-system virtual memory paging is adapted to attention tensors by partitioning each sequence's logical KV cache into fixed-size KV blocks (default block size of $16$ tokens per block) [1]. Physical KV blocks are allocated dynamically on demand and can reside non-contiguously anywhere in GPU HBM using a lightweight logical-to-physical block table [1]. This eliminates internal and external fragmentation caused by pre-allocating static contiguous memory slabs sized to maximum sequence lengths (`max_seq_len`), reducing KV-cache memory waste from 60–80% down to under 4% [1]. Additionally, copy-on-write semantics allow multiple sequences to share identical physical KV blocks when they share a common system prompt, few-shot prefix, or beam-search history [1]."
+veritrace_full,Q16,multi_hop,False,0.75,0.4,1.0,0.7421,0.1978,0.1538,0.7482,0.5,1.0,0.0,,False,True,67.102,8878,How does combining Corrective RAG (CRAG) before generation with FActScore-style atomic claim auditing and self-correction after generation address both retrieval and generation hallucinations?,Combining Corrective RAG (Document 02) before generation with FActScore-style atomic self-correction after generation mitigates both retrieval-induced and generation-induced hallucinations [1].
+veritrace_full,Q17,multi_hop,False,1.0,0.4,1.0,1.0,0.3191,0.2381,0.8773,1.0,1.0,0.0,,False,True,16.368,13783,Compare the purpose and mechanism of QLoRA's 4-bit NF4 Double Quantization against AWQ's post-training quantization.,"Based on the provided documents, QLoRA's Double Quantization and AWQ's post-training quantization serve different purposes and use distinct mechanisms:
+
+* **Purpose:**
+  * **QLoRA (via NF4 and Double Quantization):** Designed to minimize **training** VRAM (pushing memory efficiency so that a 65-billion-parameter model can be fine-tuned on a single 48 GB GPU) by freezing base weights in 4-bit precision while backpropagating gradients strictly through frozen quantized weights into BF16 LoRA adapters [1]. Double Quantization specifically targets metadata overhead by quantizing first-level scaling constants [1].
+  * **AWQ (Activation-Aware Weight Quantization):** Designed as a post-training quantization (PTQ) standard to compress pretrained weights to 4-bit or 8-bit formats to shrink VRAM footprints by up to 4x and optimize static **inference** throughput and latency by speeding up memory-bandwidth-bound token generation [1][2].
+
+* **Mechanism:**
+  * **QLoRA's Double Quantization:** Standard blockwise 4-bit quantization stores a 32-bit FP32 scaling constant per block of 64 weights (adding $0.50\text{ bits/param}$ of metadata overhead). Double Quantization quantizes those first-level scaling constants into 8-bit FP8 using a second-level block size of 256 [1]. This cuts metadata overhead from $0.50\text{ bits/param}$ down to $0.127\text{ bits/param}$, saving $0.373\text{ bits/param}$ (roughly $3.0\text{ GB}$ on a 65B model) [1]. This is combined with the 4-bit NormalFloat (`NF4`) data type—an information-theoretically optimal quantile format where each of the 16 discrete bins carries an equal expected number of values under a standard normal distribution [1].
+  * **AWQ:** Based on the insight that weight importance is governed by input activation magnitude rather than weight magnitude alone [2]. AWQ protects the top 1% salient weights (identified via activation magnitudes) using per-channel scaling by scaling up those top 1% of channels driven by large activations before 4-bit rounding (and inversely scaling activations) [2]. This preserves model perplexity without requiring special mixed-precision matrix multiplication kernels [2]."
+veritrace_full,Q18,multi_hop,False,1.0,0.4,1.0,0.9197,0.4663,0.467,0.8578,1.0,1.0,0.0,,False,False,10.987,8828,"Even though RoPE base scaling and FlashAttention-2 enable 128K-token windows in O(N) HBM memory, why do RAG pipelines still need compact top-5 Cross-Encoder reranked contexts?","Even though models can support 128K-token windows using methods like RoPE base scaling and FlashAttention-2 in $O(N)$ HBM memory [1][2][3], RAG pipelines still require compact top-5 cross-encoder-reranked contexts to mitigate the ""Lost in the Middle"" phenomenon documented by Liu et al. (2024) [1]. 
+
+Empirical probing reveals a U-shaped performance curve in long-context LLMs: while models extract facts accurately when evidence appears at the very beginning or very end of the context window, accuracy degrades by more than 20 percentage points when relevant passages are buried in the middle among distractor chunks [1]. Delivering a compact, cross-encoder-reranked top-5 evidence set keeps signal density high and minimizes distractor interference [1]."
+veritrace_full,Q19,multi_hop,False,1.0,1.0,1.0,0.7034,0.4207,0.3709,0.8283,1.0,1.0,0.0,,False,False,6.774,8896,"Compare the number of models held in memory by RLHF (PPO), DPO, and GRPO, and explain which LLM-as-a-Judge biases must be mitigated when evaluating aligned models.","The number of models held in memory during alignment varies by method:
+*   **RLHF (PPO)**: Requires 4 LLM-sized networks (trainable policy, frozen reference, frozen reward model, and trainable critic/value network) [4].
+*   **DPO**: Requires 2 models (trainable policy and frozen reference) [1].
+*   **GRPO**: Requires 2–3 models (trainable policy, frozen reference, and an optional reward model) [3].
+
+When evaluating aligned models using LLM-as-a-Judge, the following four biases must be mitigated:
+1.  **Position Bias**: Judges systematically favor responses based on their appearance order; this is mitigated by evaluating pairs in both `(A, B)` and `(B, A)` orders or using absolute single-answer scoring [2].
+2.  **Verbosity Bias**: Judges favor longer, elaborately formatted answers; this is mitigated by instructing the rubric to penalize unsupported filler and evaluating semantic equivalence against a concise reference [2].
+3.  **Self-Enhancement Bias**: Models rate their own generations 5% to 15% higher than those of competitors; this is mitigated by using a stronger judge model, blinded rubric scoring, and cross-validation with deterministic metrics [2].
+4.  **Weak Unassisted Math/Fact Checking**: Judges may miss subtle numerical errors without references; this is mitigated by providing gold-standard ground-truth answers and requiring structured JSON output with discrete accuracy grades and claim-level faithfulness counts [2]."
+veritrace_full,Q20,multi_hop,False,1.0,0.6,1.0,0.766,0.3448,0.3364,0.8979,1.0,1.0,0.0,,False,False,5.648,8193,"How do bi-encoders like bge-small-en-v1.5 and cross-encoders like ms-marco-MiniLM-L-6-v2 differ in retrieval complexity, and which RAGAS metrics separate retrieval quality from generator faithfulness?","Bi-encoders and cross-encoders differ significantly in their retrieval complexity:
+
+*   **Bi-encoders (e.g., `BAAI/bge-small-en-v1.5`):** Because passage embeddings are precomputed offline, bi-encoder search operates in $O(1)$ neural forward passes per query [3].
+*   **Cross-encoders (e.g., `cross-encoder/ms-marco-MiniLM-L-6-v2`):** These models cannot precompute passage representations and require $O(K)$ forward passes per query, where $K$ is the number of candidates being reranked [2].
+
+The RAGAS framework separates retrieval quality from generator faithfulness using the following metrics:
+
+*   **Retrieval Quality:** Evaluated by **Context Precision** (which rewards relevant chunks at higher ranks) and **Context Recall** (which measures the fraction of gold-standard sentences attributable to retrieved chunks) [1].
+*   **Generator Faithfulness:** Evaluated by the **Faithfulness** metric, which calculates the fraction of decomposed claims that are logically entailed by the retrieved passages [1]."
+veritrace_full,Q21,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,5.648,8771,What exact MMLU-Pro benchmark score and total pretraining token count are reported in the provided documents for Llama-4 Scout?,The provided documents do not contain sufficient information to answer this question.
+veritrace_full,Q22,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,84.483,8769,"According to the provided corpus, what exact learning rate schedule, batch size, and total GPU-hours were used to pretrain GPT-4?",The provided documents do not contain sufficient information to answer this question.
+veritrace_full,Q23,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,6.886,7790,What Recall@5 and P95 latency does the HyperRAG-v3 retrieval engine achieve on the NaturalQuestions benchmark according to these documents?,The provided documents do not contain sufficient information to answer this question.
+veritrace_full,Q24,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,5.881,7700,What exact API pricing per million input tokens and default top_p sampling parameter are specified in the documents for Claude 3.7 Sonnet?,The provided documents do not contain sufficient information to answer this question.
+veritrace_full,Q25,unanswerable_trap,True,,,,,,,,,1.0,0.0,True,False,True,6.099,9206,"According to the provided documents, how many Mixture-of-Experts (MoE) routed experts and active parameters per token are configured in DeepSeek-V3?",The provided documents do not contain sufficient information to answer this question.

@@ -1,0 +1,6 @@
+config_name,display_name,questions,recall_at_5_pct,precision_at_5_pct,mrr_pct,ndcg_at_5_pct,token_f1_pct,rouge_l_pct,semantic_similarity_pct,answer_accuracy_pct,faithfulness_pct,hallucination_rate_pct,abstention_accuracy_pct,self_correction_recovery_pct,self_correction_triggers,crag_rewrite_triggers,mean_latency_s,p95_latency_s,mean_tokens_per_query
+plain_llm,Plain LLM,25,,,,,32.5,26.28,85.59,92.5,89.2,10.13,60.0,,0,0,5.002,10.505,299.4
+naive_rag,Naive RAG,25,94.58,47.0,92.5,73.82,47.91,44.43,87.26,90.0,99.5,0.0,100.0,,0,0,4.419,5.036,1895.1
+hybrid_rerank_rag,Hybrid + Rerank,25,100.0,34.0,100.0,90.56,50.32,44.87,89.33,100.0,100.0,0.0,100.0,,0,0,2.424,4.86,2492.6
+crag_rag,CRAG + Audit,25,100.0,34.0,100.0,90.82,50.89,45.93,89.8,100.0,100.0,0.0,100.0,,0,21,28.956,71.194,10877.2
+veritrace_full,VeriTrace Full,25,98.75,32.0,100.0,90.86,49.85,45.67,88.81,97.5,100.0,0.0,100.0,,0,21,25.123,78.354,10656.2
