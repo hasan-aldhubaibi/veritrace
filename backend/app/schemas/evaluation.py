@@ -13,6 +13,7 @@ EvalConfigName = Literal[
     "hybrid_rerank_rag",
     "crag_rag",
     "veritrace_full",
+    "veritrace_finetuned",
 ]
 
 
@@ -46,6 +47,7 @@ class EvalRunRequest(BaseModel):
             "hybrid_rerank_rag",
             "crag_rag",
             "veritrace_full",
+            "veritrace_finetuned",
         ]
     )
     max_questions: int = Field(default=25, ge=1, le=25)
@@ -106,6 +108,8 @@ class QuestionResult(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     retrieved_doc_names: list[str] = Field(default_factory=list)
+    cohens_kappa: float | None = None
+    verifier_agreement_rate: float | None = None
     from_cache: bool = False
 
 
@@ -138,6 +142,8 @@ class ConfigSummary(BaseModel):
     mean_latency_s: float = 0.0
     p95_latency_s: float = 0.0
     mean_tokens_per_query: float = 0.0
+    mean_cohens_kappa: float | None = None
+    mean_verifier_agreement: float | None = None
     category_accuracy: dict[str, float] = Field(default_factory=dict)
 
 

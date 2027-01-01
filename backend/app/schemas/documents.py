@@ -117,6 +117,8 @@ class RetrieverCompareResponse(BaseModel):
     query: str
     strategy: ChunkingStrategy
     dense_only: list[RetrieverCompareEntry] = Field(default_factory=list)
+    finetuned_dense: list[RetrieverCompareEntry] = Field(default_factory=list)
+    finetuned_available: bool = False
     bm25_only: list[RetrieverCompareEntry] = Field(default_factory=list)
     hybrid_rrf: list[RetrieverCompareEntry] = Field(default_factory=list)
     hybrid_reranked: list[RetrieverCompareEntry] = Field(default_factory=list)

@@ -1,22 +1,20 @@
-/** Surface theme & accent color definitions persisted in localStorage. */
+/** Smooth, low-glare matte surface themes & muted accent swatches persisted in localStorage. */
 
 export type SurfaceThemeId =
-  | 'pure-black'
-  | 'carbon-graphite'
-  | 'midnight-navy'
-  | 'forest-onyx'
-  | 'crimson-noir'
-  | 'crisp-white'
+  | 'soft-obsidian'
+  | 'warm-charcoal'
+  | 'deep-graphite'
+  | 'midnight-forest'
+  | 'nordic-light'
   | 'warm-paper';
 
 export type AccentColorId =
-  | 'electric-blue'
-  | 'emerald-green'
-  | 'violet-purple'
-  | 'crimson-red'
-  | 'amber-gold'
-  | 'cyan-teal'
-  | 'monochrome';
+  | 'soft-indigo'
+  | 'sage-emerald'
+  | 'sky-cyan'
+  | 'warm-amber'
+  | 'muted-rose'
+  | 'soft-violet';
 
 export interface SurfaceThemeMeta {
   id: SurfaceThemeId;
@@ -26,7 +24,10 @@ export interface SurfaceThemeMeta {
   canvasHex: string;
   cardHex: string;
   panelHex: string;
+  inputHex: string;
   borderHex: string;
+  gridHex: string;
+  tooltipBorderHex: string;
   textHex: string;
   mutedHex: string;
 }
@@ -48,159 +49,156 @@ export const STORAGE_KEYS = {
   lastLightTheme: 'veritrace-last-light-theme',
 } as const;
 
-export const DEFAULT_SURFACE_THEME: SurfaceThemeId = 'pure-black';
-export const DEFAULT_ACCENT_COLOR: AccentColorId = 'electric-blue';
+export const DEFAULT_SURFACE_THEME: SurfaceThemeId = 'soft-obsidian';
+export const DEFAULT_ACCENT_COLOR: AccentColorId = 'soft-indigo';
 
 export const SURFACE_THEMES: SurfaceThemeMeta[] = [
   {
-    id: 'pure-black',
-    label: 'Pure Black',
-    description: 'OLED #000000 canvas, neutral zinc cards',
+    id: 'soft-obsidian',
+    label: 'Soft Obsidian',
+    description: 'Velvety matte black, zero glare',
     isDark: true,
-    canvasHex: '#000000',
-    cardHex: '#09090b',
-    panelHex: '#111113',
-    borderHex: '#222226',
-    textHex: '#f4f4f5',
-    mutedHex: '#a1a1aa',
+    canvasHex: '#0B0C0F',
+    cardHex: '#12141A',
+    panelHex: '#181B23',
+    inputHex: '#161922',
+    borderHex: 'rgba(255, 255, 255, 0.08)',
+    gridHex: '#232734',
+    tooltipBorderHex: '#2E3342',
+    textHex: '#E4E6EB',
+    mutedHex: '#8E95A5',
   },
   {
-    id: 'carbon-graphite',
-    label: 'Carbon Graphite',
-    description: 'Deep neutral charcoal gray',
+    id: 'warm-charcoal',
+    label: 'Warm Charcoal',
+    description: 'Ultra-gentle warm dark gray',
     isDark: true,
-    canvasHex: '#0c0c0e',
-    cardHex: '#141417',
-    panelHex: '#1b1b20',
-    borderHex: '#2a2a32',
-    textHex: '#f4f4f6',
-    mutedHex: '#a1a1aa',
+    canvasHex: '#121110',
+    cardHex: '#1A1917',
+    panelHex: '#22201D',
+    inputHex: '#1D1B19',
+    borderHex: 'rgba(255, 255, 255, 0.08)',
+    gridHex: '#2D2A26',
+    tooltipBorderHex: '#3B3732',
+    textHex: '#E7E4DF',
+    mutedHex: '#9A948C',
   },
   {
-    id: 'midnight-navy',
-    label: 'Midnight Navy',
-    description: 'Original slate/navy dark lab palette',
+    id: 'deep-graphite',
+    label: 'Deep Graphite',
+    description: 'Cool neutral dark studio',
     isDark: true,
-    canvasHex: '#090d16',
-    cardHex: '#0f1624',
-    panelHex: '#141d2f',
-    borderHex: '#1e293b',
-    textHex: '#f1f5f9',
-    mutedHex: '#94a3b8',
+    canvasHex: '#111318',
+    cardHex: '#181C24',
+    panelHex: '#1F242F',
+    inputHex: '#1A1E28',
+    borderHex: 'rgba(255, 255, 255, 0.08)',
+    gridHex: '#2A303E',
+    tooltipBorderHex: '#373F50',
+    textHex: '#E4E7EE',
+    mutedHex: '#9098AA',
   },
   {
-    id: 'forest-onyx',
-    label: 'Forest Onyx',
-    description: 'Subtle emerald-black depth',
+    id: 'midnight-forest',
+    label: 'Midnight Forest',
+    description: 'Subtle deep charcoal-emerald',
     isDark: true,
-    canvasHex: '#050a08',
-    cardHex: '#0b120f',
-    panelHex: '#111b16',
-    borderHex: '#1f3129',
-    textHex: '#eef5f1',
-    mutedHex: '#96b0a4',
+    canvasHex: '#0B100E',
+    cardHex: '#111916',
+    panelHex: '#17221E',
+    inputHex: '#131C19',
+    borderHex: 'rgba(255, 255, 255, 0.08)',
+    gridHex: '#21302A',
+    tooltipBorderHex: '#2D4139',
+    textHex: '#E2ECE7',
+    mutedHex: '#8CA399',
   },
   {
-    id: 'crimson-noir',
-    label: 'Crimson Noir',
-    description: 'Subtle warm noir-black depth',
-    isDark: true,
-    canvasHex: '#0a0607',
-    cardHex: '#120b0d',
-    panelHex: '#1a1114',
-    borderHex: '#2f1e23',
-    textHex: '#f7eff1',
-    mutedHex: '#b49ba2',
-  },
-  {
-    id: 'crisp-white',
-    label: 'Crisp White',
-    description: 'Pure high-contrast light mode',
+    id: 'nordic-light',
+    label: 'Nordic Light',
+    description: 'Soft cool off-white studio',
     isDark: false,
-    canvasHex: '#f8fafc',
-    cardHex: '#ffffff',
-    panelHex: '#f1f5f9',
-    borderHex: '#e2e8f0',
-    textHex: '#0f172a',
-    mutedHex: '#475569',
+    canvasHex: '#F6F7F9',
+    cardHex: '#FFFFFF',
+    panelHex: '#EEF0F4',
+    inputHex: '#FFFFFF',
+    borderHex: '#E2E5EC',
+    gridHex: '#E2E5EC',
+    tooltipBorderHex: '#CBD0DC',
+    textHex: '#18181B',
+    mutedHex: '#52525B',
   },
   {
     id: 'warm-paper',
     label: 'Warm Paper',
-    description: 'Soft cream reading mode',
+    description: 'Eye-friendly cream reading mode',
     isDark: false,
-    canvasHex: '#faf8f5',
-    cardHex: '#fffdf9',
-    panelHex: '#f3efe8',
-    borderHex: '#e3dcd0',
-    textHex: '#1c1917',
-    mutedHex: '#57534e',
+    canvasHex: '#F8F5F0',
+    cardHex: '#FFFDF9',
+    panelHex: '#EFEAE1',
+    inputHex: '#FFFDF9',
+    borderHex: '#E2DDD3',
+    gridHex: '#E2DDD3',
+    tooltipBorderHex: '#CFC8BA',
+    textHex: '#1F1D1A',
+    mutedHex: '#665F56',
   },
 ];
 
 export const ACCENT_COLORS: AccentColorMeta[] = [
   {
-    id: 'electric-blue',
-    label: 'Electric Blue',
-    swatchHex: '#2563eb',
-    darkHex: '#3b82f6',
-    lightHex: '#2563eb',
-    secondaryDarkHex: '#6366f1',
-    secondaryLightHex: '#4f46e5',
+    id: 'soft-indigo',
+    label: 'Soft Indigo',
+    swatchHex: '#6366F1',
+    darkHex: '#6366F1',
+    lightHex: '#4F46E5',
+    secondaryDarkHex: '#818CF8',
+    secondaryLightHex: '#6366F1',
   },
   {
-    id: 'emerald-green',
-    label: 'Emerald Green',
-    swatchHex: '#10b981',
-    darkHex: '#10b981',
+    id: 'sage-emerald',
+    label: 'Sage Emerald',
+    swatchHex: '#10B981',
+    darkHex: '#10B981',
     lightHex: '#059669',
-    secondaryDarkHex: '#14b8a6',
-    secondaryLightHex: '#0d9488',
+    secondaryDarkHex: '#34D399',
+    secondaryLightHex: '#0D9488',
   },
   {
-    id: 'violet-purple',
-    label: 'Violet Purple',
-    swatchHex: '#8b5cf6',
-    darkHex: '#8b5cf6',
-    lightHex: '#7c3aed',
-    secondaryDarkHex: '#a855f7',
-    secondaryLightHex: '#9333ea',
+    id: 'sky-cyan',
+    label: 'Sky Cyan',
+    swatchHex: '#0EA5E9',
+    darkHex: '#0EA5E9',
+    lightHex: '#0284C7',
+    secondaryDarkHex: '#38BDF8',
+    secondaryLightHex: '#0891B2',
   },
   {
-    id: 'crimson-red',
-    label: 'Crimson Red',
-    swatchHex: '#e11d48',
-    darkHex: '#f43f5e',
-    lightHex: '#e11d48',
-    secondaryDarkHex: '#ec4899',
-    secondaryLightHex: '#db2777',
+    id: 'warm-amber',
+    label: 'Warm Amber',
+    swatchHex: '#F59E0B',
+    darkHex: '#F59E0B',
+    lightHex: '#D97706',
+    secondaryDarkHex: '#FBBF24',
+    secondaryLightHex: '#EA580C',
   },
   {
-    id: 'amber-gold',
-    label: 'Amber Gold',
-    swatchHex: '#d97706',
-    darkHex: '#f59e0b',
-    lightHex: '#d97706',
-    secondaryDarkHex: '#f97316',
-    secondaryLightHex: '#ea580c',
+    id: 'muted-rose',
+    label: 'Muted Rose',
+    swatchHex: '#F43F5E',
+    darkHex: '#F43F5E',
+    lightHex: '#E11D48',
+    secondaryDarkHex: '#FB7185',
+    secondaryLightHex: '#DB2777',
   },
   {
-    id: 'cyan-teal',
-    label: 'Cyan Teal',
-    swatchHex: '#06b6d4',
-    darkHex: '#06b6d4',
-    lightHex: '#0891b2',
-    secondaryDarkHex: '#0ea5e9',
-    secondaryLightHex: '#0284c7',
-  },
-  {
-    id: 'monochrome',
-    label: 'Monochrome',
-    swatchHex: '#e4e4e7',
-    darkHex: '#e4e4e7',
-    lightHex: '#18181b',
-    secondaryDarkHex: '#a1a1aa',
-    secondaryLightHex: '#52525b',
+    id: 'soft-violet',
+    label: 'Soft Violet',
+    swatchHex: '#8B5CF6',
+    darkHex: '#8B5CF6',
+    lightHex: '#7C3AED',
+    secondaryDarkHex: '#A78BFA',
+    secondaryLightHex: '#9333EA',
   },
 ];
 
@@ -248,4 +246,5 @@ export function applyThemeToDocument(themeId: SurfaceThemeId, accentId: AccentCo
   root.dataset.theme = themeId;
   root.dataset.accent = accentId;
   root.classList.toggle('dark', meta.isDark);
+  root.style.colorScheme = meta.isDark ? 'dark' : 'light';
 }

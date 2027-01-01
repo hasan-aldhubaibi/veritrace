@@ -93,6 +93,34 @@ class Settings(BaseSettings):
         return self.resolved_storage_dir / "eval_runs"
 
     @property
+    def training_data_dir(self) -> Path:
+        return self.resolved_storage_dir / "training_data"
+
+    @property
+    def models_dir(self) -> Path:
+        return self.resolved_storage_dir / "models"
+
+    @property
+    def finetuned_embedder_dir(self) -> Path:
+        return self.models_dir / "veritrace-bge-finetuned"
+
+    @property
+    def nli_model_dir(self) -> Path:
+        return self.models_dir / "veritrace-nli-auditor"
+
+    @property
+    def history_db_path(self) -> Path:
+        return self.resolved_storage_dir / "history.db"
+
+    @property
+    def knowledge_graph_path(self) -> Path:
+        return self.resolved_storage_dir / "knowledge_graph.json"
+
+    @property
+    def default_models_dir(self) -> Path:
+        return PROJECT_ROOT / "storage" / "models"
+
+    @property
     def resolved_data_dir(self) -> Path:
         return self._resolve_path(self.data_dir)
 
@@ -124,6 +152,8 @@ class Settings(BaseSettings):
             self.chroma_dir,
             self.bm25_dir,
             self.eval_runs_dir,
+            self.training_data_dir,
+            self.models_dir,
             self.resolved_exports_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)

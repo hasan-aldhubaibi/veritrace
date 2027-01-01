@@ -8,12 +8,26 @@ from pydantic import BaseModel, Field
 
 from app.schemas.documents import CragGradeLabel, RetrievedChunk
 
+EmbeddingSource = Literal["base", "finetuned"]
+AuditorMode = Literal["gemini_llm", "local_nli", "dual_consensus"]
+GroundingMode = Literal["strict", "hybrid_assistant"]
+
+
+class ConversationTurn(BaseModel):
+    """Compact previous turn stored/passed for optional multi-turn coreference rewriting."""
+
+    query: str
+    answer_summary: str
+
 
 class PipelineConfig(BaseModel):
-    """Runtime feature flags shared by the Query Workbench and Ablation Lab."""
+    """Runtime feature flags shared by the Query Workbench, Arena, and Ablation Lab."""
 
     mode: Literal["plain_llm", "rag"] = "rag"
     chunking_strategy: Literal["semantic", "fixed"] = "semantic"
+    embedding_source: EmbeddingSource = "base"
+    auditor_mode: AuditorMode = "dual_consensus"
+    grounding_mode: GroundingMode = "strict"
     use_bm25: bool = True
     use_reranker: bool = True
     use_query_decomposition: bool = True
@@ -32,6 +46,9 @@ class QueryRequest(BaseModel):
 
     query: str = Field(..., min_length=1, max_length=2000)
     config: PipelineConfig = Field(default_factory=PipelineConfig)
+    conversation_history: list[ConversationTurn] = Field(default_factory=list)
+    use_coreference_rewrite: bool = False
+    record_history: bool = True
 
 
 class QueryPlan(BaseModel):
@@ -73,6 +90,12 @@ class VerifiedClaim(BaseModel):
     supporting_chunk_index: int | None = None
     supporting_quote: str | None = None
     explanation: str
+    # v2.0 dual-verifier consensus telemetry
+    gemini_verdict: Literal["SUPPORTED", "PARTIALLY_SUPPORTED", "UNSUPPORTED"] | None = None
+    gemini_confidence: float | None = None
+    local_nli_verdict: Literal["SUPPORTED", "PARTIALLY_SUPPORTED", "UNSUPPORTED"] | None = None
+    local_nli_confidence: float | None = None
+    verifiers_agree: bool | None = None
 
 
 class AuditReport(BaseModel):
@@ -85,6 +108,10 @@ class AuditReport(BaseModel):
     faithfulness_score: float = Field(default=1.0, ge=0.0, le=1.0)
     hallucination_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     is_abstention: bool = False
+    auditor_mode: str = "gemini_llm"
+    cohens_kappa: float | None = None
+    agreement_rate: float | None = None
+    local_nli_latency_ms: float | None = None
 
 
 class TokenUsage(BaseModel):
@@ -108,7 +135,7 @@ class StageTrace(BaseModel):
 
     stage: str
     label: str
-    status: Literal["completed", "skipped", "error"] = "completed"
+    status: Literal["completed", "skipped", "cancelled", "error"] = "completed"
     duration_ms: float = 0.0
     summary: str = ""
     payload: dict[str, Any] = Field(default_factory=dict)
@@ -132,6 +159,7 @@ class QueryResponse(BaseModel):
     """Complete glass-box output of a VeriTrace query execution."""
 
     query: str
+    resolved_query: str | None = None
     config: PipelineConfig
     query_plan: QueryPlan | None = None
     retrieved_chunks: list[RetrievedChunk] = Field(default_factory=list)
@@ -142,6 +170,8 @@ class QueryResponse(BaseModel):
     final_audit: AuditReport | None = None
     self_correction: SelfCorrectionDiffData | None = None
     is_abstention: bool = False
+    outside_knowledge_base: bool = False
+    history_id: str | None = None
     stages: list[StageTrace] = Field(default_factory=list)
     total_latency_ms: float
     token_usage: TokenUsage = Field(default_factory=TokenUsage)

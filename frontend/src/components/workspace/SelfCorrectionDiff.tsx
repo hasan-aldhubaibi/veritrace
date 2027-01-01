@@ -37,7 +37,7 @@ export const SelfCorrectionDiff: React.FC<SelfCorrectionDiffProps> = ({ diff }) 
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-white/80 dark:bg-lab-950/80 border border-purple-500/30 text-purple-700 dark:text-purple-300 flex items-center gap-1.5 tabular-nums">
+          <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-surface-card border border-purple-500/30 text-purple-400 flex items-center gap-1.5 tabular-nums">
             <span className="text-rose-500 font-semibold">{initHall.toFixed(1)}%</span>
             <ArrowRight className="w-3.5 h-3.5" />
             <span className="text-emerald-500 font-semibold">{finalHall.toFixed(1)}%</span>

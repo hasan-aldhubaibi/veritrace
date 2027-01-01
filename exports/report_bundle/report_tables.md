@@ -1,7 +1,7 @@
 # VeriTrace Quantitative Ablation Benchmark Report
 
-- **Run ID:** `run_d5cc2209c7`
-- **Generated:** `2027-01-01T14:19:27.552182+00:00`
+- **Run ID:** `run_090c1e7593`
+- **Generated:** `2027-01-01T18:01:25.186573+00:00`
 - **Benchmark Size:** 25 questions
 - **Models:** Fast = `gemini-3.1-flash-lite`, Judge = `gemini-3.1-flash-lite`
 
@@ -14,6 +14,7 @@
 | **Hybrid + Rerank** | 100.0% | 100.0% | 0.0% | 100.0% | 50.3% | 44.9% | 89.3% | 2.42s | 2493 |
 | **CRAG + Audit** | 100.0% | 100.0% | 0.0% | 100.0% | 50.9% | 45.9% | 89.8% | 28.96s | 10877 |
 | **VeriTrace Full** | 97.5% | 100.0% | 0.0% | 100.0% | 49.9% | 45.7% | 88.8% | 25.12s | 10656 |
+| **VeriTrace + FT** | 97.5% | 100.0% | 0.0% | 100.0% | 50.8% | 46.6% | 88.9% | 24.04s | 11251 |
 
 ## Table 2: Retrieval Quality Ablation (Top-5 Chunks)
 
@@ -23,6 +24,7 @@
 | **Hybrid + Rerank** | 100.0% | 34.0% | 100.0% | 90.6% | 0 | 0 |
 | **CRAG + Audit** | 100.0% | 34.0% | 100.0% | 90.8% | 21 | 0 |
 | **VeriTrace Full** | 98.8% | 32.0% | 100.0% | 90.9% | 21 | 0 |
+| **VeriTrace + FT** | 98.8% | 32.0% | 100.0% | 91.3% | 23 | 1 |
 
 ## Table 3: Per-Category Accuracy Breakdown
 
@@ -33,3 +35,4 @@
 | **Hybrid + Rerank** | 100.0% | 100.0% | 100.0% | 100.0% |
 | **CRAG + Audit** | 100.0% | 100.0% | 100.0% | 100.0% |
 | **VeriTrace Full** | 100.0% | 100.0% | 91.7% | 100.0% |
+| **VeriTrace + FT** | 100.0% | 100.0% | 91.7% | 100.0% |

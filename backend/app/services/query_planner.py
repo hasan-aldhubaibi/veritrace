@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.schemas.pipeline import PipelineConfig, QueryPlan
+from app.schemas.pipeline import ConversationTurn, PipelineConfig, QueryPlan
 from app.services.llm_client import GeminiClient, LLMCallMetrics
 
 _PLANNER_SYSTEM_PROMPT = """You are an expert RAG Query Planner and Multi-Hop Decomposer.
@@ -25,6 +25,38 @@ class QueryPlanner:
 
     def __init__(self, llm_client: GeminiClient) -> None:
         self.llm = llm_client
+
+    async def resolve_coreference(
+        self,
+        query: str,
+        history: list[ConversationTurn],
+    ) -> tuple[str, LLMCallMetrics | None]:
+        """Rewrite a follow-up question containing pronouns into a standalone search query."""
+        cleaned = query.strip()
+        if not history:
+            return cleaned, None
+        recent = history[-3:]
+        ctx_lines = [
+            f"Turn {i}: Q: {t.query}\nA summary: {t.answer_summary[:260]}"
+            for i, t in enumerate(recent, start=1)
+        ]
+        prompt = (
+            "Conversation History:\n"
+            + "\n\n".join(ctx_lines)
+            + f"\n\nLatest Follow-Up Question:\n{cleaned}\n\n"
+            "Rewrite ONLY the follow-up question so it is completely self-contained "
+            "(resolving pronouns like 'it', 'they', 'that method', 'the former'). "
+            "If it is already self-contained, return it unchanged. Output ONLY the rewritten question."
+        )
+        rewritten, metrics = await self.llm.generate_text(
+            prompt=prompt,
+            system_instruction="You rewrite conversational follow-up questions into standalone technical search queries. Return ONLY the single question text.",
+            model=self.llm.fast_model,
+            temperature=0.0,
+            max_output_tokens=160,
+        )
+        out = rewritten.strip().strip("\"'")
+        return (out if out else cleaned), metrics
 
     async def plan(
         self, query: str, config: PipelineConfig

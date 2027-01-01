@@ -112,15 +112,27 @@ class HybridRetriever:
         *,
         strategy: ChunkingStrategy = "semantic",
         top_k: int = 20,
+        embedding_source: str = "base",
     ) -> list[RankedHit]:
-        """Dense cosine search via ChromaDB using BGE asymmetric query embeddings."""
-        collection = self.store.get_collection(strategy)
+        """Dense cosine search via ChromaDB using base or fine-tuned BGE asymmetric embeddings."""
+        use_ft = (
+            embedding_source == "finetuned"
+            and strategy == "semantic"
+            and self.store.models.has_finetuned_embedder
+        )
+        if use_ft:
+            self.store.ensure_finetuned_collection_indexed()
+            collection = self.store.get_finetuned_collection()
+            query_embedding = self.store.models.embed_query_finetuned(query)
+        else:
+            collection = self.store.get_collection(strategy)
+            query_embedding = self.store.models.embed_query(query)
+
         total_items = collection.count()
         if total_items == 0:
             return []
 
         n_results = min(top_k, total_items)
-        query_embedding = self.store.models.embed_query(query)
         result = collection.query(
             query_embeddings=[query_embedding],
             n_results=n_results,
@@ -212,7 +224,10 @@ class HybridRetriever:
 
         for sq in sub_queries:
             dense_hits = self.search_dense(
-                sq, strategy=config.chunking_strategy, top_k=config.top_k_retrieve
+                sq,
+                strategy=config.chunking_strategy,
+                top_k=config.top_k_retrieve,
+                embedding_source=config.embedding_source,
             )
             bm25_hits = (
                 self.search_bm25(
@@ -318,8 +333,19 @@ class HybridRetriever:
         timings: dict[str, float] = {}
 
         t0 = time.perf_counter()
-        dense_hits = self.search_dense(query, strategy=strategy, top_k=pool_k)
+        dense_hits = self.search_dense(
+            query, strategy=strategy, top_k=pool_k, embedding_source="base"
+        )
         timings["dense_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+
+        ft_available = strategy == "semantic" and self.store.models.has_finetuned_embedder
+        ft_hits: list[RankedHit] = []
+        if ft_available:
+            t_ft = time.perf_counter()
+            ft_hits = self.search_dense(
+                query, strategy=strategy, top_k=pool_k, embedding_source="finetuned"
+            )
+            timings["finetuned_dense_ms"] = round((time.perf_counter() - t_ft) * 1000.0, 2)
 
         t1 = time.perf_counter()
         bm25_hits = self.search_bm25(query, strategy=strategy, top_k=pool_k)
@@ -341,6 +367,15 @@ class HybridRetriever:
             )
             for idx, h in enumerate(dense_hits[:top_k], start=1)
         ]
+        ft_candidates = [
+            FusedCandidate(
+                chunk_id=h.chunk_id,
+                rrf_score=1.0 / (60 + idx),
+                dense_score=h.score,
+                dense_rank=idx,
+            )
+            for idx, h in enumerate(ft_hits[:top_k], start=1)
+        ]
         bm25_candidates = [
             FusedCandidate(
                 chunk_id=h.chunk_id,
@@ -352,6 +387,7 @@ class HybridRetriever:
         ]
 
         dense_hydrated = self._hydrate_candidates(dense_candidates)
+        ft_hydrated = self._hydrate_candidates(ft_candidates)
         bm25_hydrated = self._hydrate_candidates(bm25_candidates)
         rrf_pool_hydrated = self._hydrate_candidates(fused[:pool_k])
 
@@ -379,6 +415,8 @@ class HybridRetriever:
             query=query,
             strategy=strategy,
             dense_only=_wrap(dense_hydrated),
+            finetuned_dense=_wrap(ft_hydrated),
+            finetuned_available=ft_available,
             bm25_only=_wrap(bm25_hydrated),
             hybrid_rrf=_wrap(rrf_pool_hydrated[:top_k]),
             hybrid_reranked=_wrap(reranked_hydrated),

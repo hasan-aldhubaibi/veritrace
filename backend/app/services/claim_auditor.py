@@ -1,16 +1,21 @@
-"""Stages 6 & 7: Atomic Claim Decomposition, Evidence Verifier, and Self-Correction Loop."""
+"""Stages 6 & 7: Atomic Claim Decomposition, Dual-Verifier Consensus (Gemini + Local NLI), and Self-Correction."""
 
 from __future__ import annotations
 
+import asyncio
 import re
 from difflib import SequenceMatcher
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.schemas.documents import RetrievedChunk
-from app.schemas.pipeline import AuditReport, VerifiedClaim
+from app.schemas.pipeline import AuditReport, AuditorMode, VerifiedClaim
 from app.services.generator import CANONICAL_ABSTENTION, detect_abstention, format_numbered_sources
 from app.services.llm_client import GeminiClient, LLMCallMetrics
+from app.services.local_nli import LocalNliVerifier
+
+VerdictType = Literal["SUPPORTED", "PARTIALLY_SUPPORTED", "UNSUPPORTED"]
 
 
 class _RawAuditOutput(BaseModel):
@@ -49,6 +54,65 @@ Your job is to regenerate a STRICTLY FAITHFUL final answer that:
 "{CANONICAL_ABSTENTION}" """
 
 
+def compute_cohens_kappa(labels_a: list[str], labels_b: list[str]) -> float:
+    """Compute inter-rater reliability Cohen's Kappa (kappa) between two verifiers.
+
+    kappa = (P_o - P_e) / (1 - P_e). Handles unanimous single-class edge case cleanly (returns 1.0).
+    """
+    if not labels_a or len(labels_a) != len(labels_b):
+        return 1.0
+    n = len(labels_a)
+    observed = sum(1 for a, b in zip(labels_a, labels_b) if a == b) / n
+    categories = sorted(set(labels_a) | set(labels_b))
+    expected = sum(
+        (sum(1 for a in labels_a if a == c) / n) * (sum(1 for b in labels_b if b == c) / n)
+        for c in categories
+    )
+    if abs(1.0 - expected) < 1e-12:
+        return 1.0 if abs(observed - 1.0) < 1e-12 else 0.0
+    return round((observed - expected) / (1.0 - expected), 4)
+
+
+def _split_atomic_sentences(text: str) -> list[str]:
+    """Deterministic atomic sentence splitter for zero-API-call `local_nli` auditing mode."""
+    cleaned = re.sub(r"\[\d+\]", "", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return []
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9`\"(*])|\n+", cleaned)
+    claims: list[str] = []
+    for p in parts:
+        s = re.sub(r"^[-*•]\s+", "", p.strip())
+        s = re.sub(r"^\d+\.\s+", "", s)
+        if len(s.split()) >= 4:
+            claims.append(s)
+    return claims[:14] if claims else [cleaned]
+
+
+def _pick_best_chunk_for_claim(claim: str, chunks: list[RetrievedChunk]) -> tuple[int | None, str | None]:
+    """Select the highest lexical-overlap chunk and sentence quote for local NLI grounding."""
+    if not chunks:
+        return None, None
+    claim_tokens = {t for t in re.findall(r"[a-z0-9\-]+", claim.lower()) if len(t) > 2}
+    best_idx = 1
+    best_score = -1.0
+    best_quote: str | None = None
+
+    for idx, ch in enumerate(chunks, start=1):
+        ch_tokens = {t for t in re.findall(r"[a-z0-9\-]+", ch.text.lower()) if len(t) > 2}
+        overlap = len(claim_tokens & ch_tokens) / max(1, len(claim_tokens))
+        if overlap > best_score:
+            best_score = overlap
+            best_idx = idx
+            sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", ch.text) if len(s.strip()) >= 12]
+            if sents:
+                best_quote = max(
+                    sents,
+                    key=lambda s: len(claim_tokens & set(re.findall(r"[a-z0-9\-]+", s.lower()))),
+                )[:220]
+    return best_idx, best_quote
+
+
 def _align_verbatim_quote(quote: str | None, chunk_text: str) -> str | None:
     """Ensure supporting_quote matches an exact contiguous substring in chunk_text for UI highlighting."""
     if not quote or not chunk_text:
@@ -57,13 +121,11 @@ def _align_verbatim_quote(quote: str | None, chunk_text: str) -> str | None:
     if len(cleaned) < 4:
         return None
 
-    # Exact case-insensitive substring match -> return exact casing from chunk
     lower_chunk = chunk_text.lower()
     pos = lower_chunk.find(cleaned.lower())
     if pos != -1:
         return chunk_text[pos : pos + len(cleaned)]
 
-    # Whitespace-normalized match
     tokens = [re.escape(tok) for tok in cleaned.split() if tok]
     if tokens:
         pattern = re.compile(r"\s+".join(tokens), re.IGNORECASE)
@@ -71,7 +133,6 @@ def _align_verbatim_quote(quote: str | None, chunk_text: str) -> str | None:
         if match:
             return match.group(0)
 
-    # Best matching sentence/clause from chunk via SequenceMatcher
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", chunk_text) if len(s.strip()) >= 12]
     best_sent = None
     best_ratio = 0.0
@@ -90,13 +151,17 @@ def build_audit_report(
     claims: list[VerifiedClaim],
     is_abstention: bool,
     chunks: list[RetrievedChunk],
+    auditor_mode: str = "gemini_llm",
+    cohens_kappa: float | None = None,
+    agreement_rate: float | None = None,
+    local_nli_latency_ms: float | None = None,
 ) -> AuditReport:
     """Deterministically compute AuditReport counts, faithfulness_score, and hallucination_rate."""
     normalized_claims: list[VerifiedClaim] = []
     for idx, claim in enumerate(claims, start=1):
         chunk_idx = claim.supporting_chunk_index
         quote = claim.supporting_quote
-        if claim.verdict == "UNSUPPORTED":
+        if claim.verdict == "UNSUPPORTED" and claim.gemini_verdict in (None, "UNSUPPORTED"):
             chunk_idx = None
             quote = None
         elif chunk_idx is not None and 1 <= chunk_idx <= len(chunks):
@@ -114,6 +179,11 @@ def build_audit_report(
                 supporting_chunk_index=chunk_idx,
                 supporting_quote=quote,
                 explanation=claim.explanation.strip(),
+                gemini_verdict=claim.gemini_verdict,
+                gemini_confidence=claim.gemini_confidence,
+                local_nli_verdict=claim.local_nli_verdict,
+                local_nli_confidence=claim.local_nli_confidence,
+                verifiers_agree=claim.verifiers_agree,
             )
         )
 
@@ -141,22 +211,77 @@ def build_audit_report(
         faithfulness_score=faithfulness,
         hallucination_rate=hallucination,
         is_abstention=is_abstention and unsupported == 0,
+        auditor_mode=auditor_mode,
+        cohens_kappa=cohens_kappa,
+        agreement_rate=agreement_rate,
+        local_nli_latency_ms=local_nli_latency_ms,
     )
 
 
 class ClaimAuditor:
-    """Executes Stage 6 (Atomic Claim Verification) and Stage 7 (Self-Correction Regeneration)."""
+    """Executes Stage 6 (Gemini, Local NLI, or Dual Consensus) and Stage 7 (Self-Correction)."""
 
-    def __init__(self, llm_client: GeminiClient) -> None:
+    def __init__(
+        self,
+        llm_client: GeminiClient,
+        local_nli: LocalNliVerifier | None = None,
+    ) -> None:
         self.llm = llm_client
+        self.local_nli = local_nli or LocalNliVerifier()
+
+    async def _audit_local_nli(
+        self,
+        answer: str,
+        chunks: list[RetrievedChunk],
+    ) -> AuditReport:
+        """100% local PyTorch NLI claim audit (zero API calls, <60ms)."""
+        sentences = _split_atomic_sentences(answer)
+        pairs: list[tuple[str, str]] = []
+        chunk_matches: list[tuple[int | None, str | None]] = []
+
+        for sent in sentences:
+            ch_idx, quote = _pick_best_chunk_for_claim(sent, chunks)
+            evidence_text = chunks[ch_idx - 1].text if (ch_idx and 1 <= ch_idx <= len(chunks)) else ""
+            pairs.append((evidence_text, sent))
+            chunk_matches.append((ch_idx, quote))
+
+        preds, nli_ms = await asyncio.to_thread(self.local_nli.predict_batch, pairs)
+        claims: list[VerifiedClaim] = []
+        for idx, (sent, pred, (ch_idx, quote)) in enumerate(zip(sentences, preds, chunk_matches), start=1):
+            verdict = str(pred["verdict"])  # type: ignore[assignment]
+            conf = float(pred["confidence"])  # type: ignore[arg-type]
+            probs = pred.get("probabilities", {})
+            claims.append(
+                VerifiedClaim(
+                    claim_id=idx,
+                    claim_text=sent,
+                    verdict=verdict,  # type: ignore[arg-type]
+                    confidence=conf,
+                    supporting_chunk_index=ch_idx if verdict != "UNSUPPORTED" else None,
+                    supporting_quote=quote if verdict != "UNSUPPORTED" else None,
+                    explanation=f"Local MiniLM-L6 NLI ({conf:.0%} conf | probs={probs}) in {nli_ms:.1f}ms.",
+                    local_nli_verdict=verdict,  # type: ignore[arg-type]
+                    local_nli_confidence=round(conf, 4),
+                    verifiers_agree=None,
+                )
+            )
+        return build_audit_report(
+            claims=claims,
+            is_abstention=False,
+            chunks=chunks,
+            auditor_mode="local_nli",
+            local_nli_latency_ms=nli_ms,
+        )
 
     async def audit(
         self,
         query: str,
         answer: str,
         chunks: list[RetrievedChunk],
+        *,
+        auditor_mode: AuditorMode = "gemini_llm",
     ) -> tuple[AuditReport, LLMCallMetrics | None]:
-        """Decompose answer into atomic claims and audit every claim against retrieved chunks."""
+        """Decompose answer into atomic claims and verify using Gemini, Local NLI, or Dual Consensus."""
         cleaned = answer.strip()
         if detect_abstention(cleaned) and len(cleaned.split()) <= 35:
             return (
@@ -168,9 +293,24 @@ class ClaimAuditor:
                     faithfulness_score=1.0,
                     hallucination_rate=0.0,
                     is_abstention=True,
+                    auditor_mode=auditor_mode,
+                    cohens_kappa=1.0 if auditor_mode == "dual_consensus" else None,
+                    agreement_rate=1.0 if auditor_mode == "dual_consensus" else None,
+                    local_nli_latency_ms=0.0 if auditor_mode in {"local_nli", "dual_consensus"} else None,
                 ),
                 None,
             )
+
+        nli_ready = self.local_nli.is_available
+        effective_mode: AuditorMode = auditor_mode
+        if auditor_mode == "local_nli" and not nli_ready:
+            effective_mode = "gemini_llm"
+        elif auditor_mode == "dual_consensus" and not nli_ready:
+            effective_mode = "gemini_llm"
+
+        if effective_mode == "local_nli":
+            report = await self._audit_local_nli(cleaned, chunks)
+            return report, None
 
         sources_block = (
             format_numbered_sources(chunks)
@@ -192,7 +332,94 @@ class ClaimAuditor:
             max_output_tokens=4096,
         )
         is_abs = raw.is_abstention or (detect_abstention(cleaned) and len(raw.claims) == 0)
-        report = build_audit_report(claims=raw.claims, is_abstention=is_abs, chunks=chunks)
+
+        if effective_mode == "gemini_llm" or is_abs or not raw.claims:
+            stamped = [
+                c.model_copy(
+                    update={
+                        "gemini_verdict": c.verdict,
+                        "gemini_confidence": round(max(0.0, min(1.0, float(c.confidence))), 4),
+                    }
+                )
+                for c in raw.claims
+            ]
+            report = build_audit_report(
+                claims=stamped,
+                is_abstention=is_abs,
+                chunks=chunks,
+                auditor_mode="gemini_llm",
+            )
+            return report, metrics
+
+        # DUAL CONSENSUS MODE: Run Local PyTorch NLI Verifier on every Gemini-decomposed claim!
+        pairs: list[tuple[str, str]] = []
+        for c in raw.claims:
+            if c.supporting_chunk_index and 1 <= c.supporting_chunk_index <= len(chunks):
+                ev_text = chunks[c.supporting_chunk_index - 1].text
+            else:
+                ch_idx, _ = _pick_best_chunk_for_claim(c.claim_text, chunks)
+                ev_text = chunks[ch_idx - 1].text if (ch_idx and 1 <= ch_idx <= len(chunks)) else ""
+            pairs.append((ev_text, c.claim_text))
+
+        nli_preds, nli_ms = await asyncio.to_thread(self.local_nli.predict_batch, pairs)
+
+        gemini_labels: list[str] = []
+        nli_labels: list[str] = []
+        merged_claims: list[VerifiedClaim] = []
+
+        for c, pred in zip(raw.claims, nli_preds):
+            g_verdict: VerdictType = c.verdict
+            g_conf = round(max(0.0, min(1.0, float(c.confidence))), 4)
+            n_verdict: VerdictType = str(pred["verdict"])  # type: ignore[assignment]
+            n_conf = round(float(pred["confidence"]), 4)  # type: ignore[arg-type]
+            agree = g_verdict == n_verdict
+
+            gemini_labels.append(g_verdict)
+            nli_labels.append(n_verdict)
+
+            # Conservative safety consensus: flag UNSUPPORTED if either verifier detects hallucination
+            if g_verdict == "UNSUPPORTED" or (n_verdict == "UNSUPPORTED" and n_conf >= 0.55):
+                final_verdict: VerdictType = "UNSUPPORTED"
+            elif g_verdict == "PARTIALLY_SUPPORTED" or (n_verdict == "PARTIALLY_SUPPORTED" and n_conf >= 0.65):
+                final_verdict = "PARTIALLY_SUPPORTED"
+            else:
+                final_verdict = "SUPPORTED"
+
+            final_conf = round((g_conf + n_conf) / 2.0, 4) if agree else round(min(g_conf, n_conf), 4)
+            consensus_note = (
+                f" [Consensus AGREE]"
+                if agree
+                else f" [Dual Check: Gemini={g_verdict} ({g_conf:.0%}), Local NLI={n_verdict} ({n_conf:.0%})]"
+            )
+            merged_claims.append(
+                c.model_copy(
+                    update={
+                        "verdict": final_verdict,
+                        "confidence": final_conf,
+                        "explanation": f"{c.explanation.strip()}{consensus_note}",
+                        "gemini_verdict": g_verdict,
+                        "gemini_confidence": g_conf,
+                        "local_nli_verdict": n_verdict,
+                        "local_nli_confidence": n_conf,
+                        "verifiers_agree": agree,
+                    }
+                )
+            )
+
+        kappa = compute_cohens_kappa(gemini_labels, nli_labels)
+        agree_rate = round(
+            sum(1 for g, n in zip(gemini_labels, nli_labels) if g == n) / max(1, len(gemini_labels)),
+            4,
+        )
+        report = build_audit_report(
+            claims=merged_claims,
+            is_abstention=False,
+            chunks=chunks,
+            auditor_mode="dual_consensus",
+            cohens_kappa=kappa,
+            agreement_rate=agree_rate,
+            local_nli_latency_ms=nli_ms,
+        )
         return report, metrics
 
     async def self_correct(

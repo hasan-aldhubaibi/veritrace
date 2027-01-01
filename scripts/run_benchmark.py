@@ -38,7 +38,7 @@ def _parse_args() -> argparse.Namespace:
         "--configs",
         type=str,
         default="all",
-        help="Comma-separated configs or 'all' (plain_llm,naive_rag,hybrid_rerank_rag,crag_rag,veritrace_full).",
+        help="Comma-separated configs or 'all' (plain_llm,naive_rag,hybrid_rerank_rag,crag_rag,veritrace_full,veritrace_finetuned).",
     )
     parser.add_argument(
         "--export-dir",

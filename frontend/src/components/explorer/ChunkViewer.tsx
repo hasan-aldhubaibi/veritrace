@@ -50,7 +50,7 @@ export const ChunkViewer: React.FC<ChunkViewerProps> = ({ documents }) => {
           <select
             value={selectedDocId}
             onChange={(e) => setSelectedDocId(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-lab-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+            className="rounded-xl border border-surface-border bg-surface-input px-3 py-1.5 text-xs text-content-primary focus:outline-none focus:ring-2 focus:ring-accent/40"
           >
             {documents.length === 0 ? (
               <option value="">No documents indexed</option>

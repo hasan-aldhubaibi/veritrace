@@ -99,6 +99,19 @@ class AnswerGenerator:
             max_output_tokens=1024,
         )
 
+    async def generate_hybrid_assistant(self, query: str) -> tuple[str, LLMCallMetrics]:
+        """Hybrid assistant fallback for out-of-scope queries when `grounding_mode='hybrid_assistant'`."""
+        return await self._generate_with_strong_fallback(
+            prompt=query.strip(),
+            system_instruction=(
+                "You are a helpful, accurate AI assistant. The user's question is outside the uploaded "
+                "document corpus. Answer it clearly and concisely from general knowledge without "
+                "claiming that it came from the uploaded documents."
+            ),
+            temperature=0.2,
+            max_output_tokens=1024,
+        )
+
     async def generate_grounded(
         self,
         query: str,

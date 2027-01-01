@@ -1,6 +1,10 @@
 import React from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { DEFAULT_PIPELINE_CONFIG, type PipelineConfig } from '../../types/api';
+import {
+  DEFAULT_PIPELINE_CONFIG,
+  type AuditorMode,
+  type PipelineConfig,
+} from '../../types/api';
 
 interface PipelineTogglesProps {
   config: PipelineConfig;
@@ -29,8 +33,8 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
     }`}
   >
     <div className="min-w-0">
-      <p className="text-xs font-medium text-slate-800 dark:text-slate-200">{label}</p>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{description}</p>
+      <p className="text-xs font-medium text-content-primary">{label}</p>
+      <p className="text-[11px] text-content-muted truncate">{description}</p>
     </div>
     <button
       type="button"
@@ -38,18 +42,22 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onToggle(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-        checked ? 'bg-accent' : 'bg-surface-border-strong'
-      }`}
+      className="vt-toggle-track relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
     >
       <span
-        className={`inline-block h-3.5 w-3.5 transform rounded-full shadow transition-transform ${
-          checked ? 'translate-x-[18px] bg-accent-fg' : 'translate-x-[3px] bg-white'
+        className={`vt-toggle-thumb inline-block h-3.5 w-3.5 transform rounded-full shadow transition-transform ${
+          checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
         }`}
       />
     </button>
   </label>
 );
+
+const AUDITOR_OPTIONS: { id: AuditorMode; label: string }[] = [
+  { id: 'dual_consensus', label: 'Dual' },
+  { id: 'local_nli', label: 'Local NLI' },
+  { id: 'gemini_llm', label: 'Gemini' },
+];
 
 export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
   config,
@@ -66,6 +74,8 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
         ...DEFAULT_PIPELINE_CONFIG,
         mode: 'rag',
         chunking_strategy: 'fixed',
+        embedding_source: 'base',
+        auditor_mode: 'gemini_llm',
         use_bm25: false,
         use_reranker: false,
         use_query_decomposition: false,
@@ -110,7 +120,7 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
               : 'border-surface-border text-content-muted hover:bg-surface-panel'
           }`}
         >
-          VeriTrace Full
+          VeriTrace+FT
         </button>
         <button
           type="button"
@@ -118,8 +128,8 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
           onClick={() => applyPreset('naive')}
           className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
             !isPlain && !config.use_bm25 && !config.use_reranker && !config.use_crag
-              ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
-              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
+              : 'border-surface-border text-content-muted hover:bg-surface-panel'
           }`}
         >
           Naive RAG
@@ -130,27 +140,25 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
           onClick={() => applyPreset('plain')}
           className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
             isPlain
-              ? 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400'
-              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-rose-500/15 border-rose-500/40 text-rose-400'
+              : 'border-surface-border text-content-muted hover:bg-surface-panel'
           }`}
         >
           Plain LLM
         </button>
       </div>
 
-      {/* Mode Switch */}
-      <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-slate-700 dark:text-slate-300">Pipeline Mode</span>
+      {/* Mode & v2.0 Policy Selectors */}
+      <div className="pt-2 border-t border-surface-border space-y-2">
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className="font-medium text-content-secondary">Pipeline Mode</span>
           <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border">
             <button
               type="button"
               disabled={disabled}
               onClick={() => onChange({ ...config, mode: 'rag' })}
               className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
-                !isPlain
-                  ? 'bg-accent text-accent-fg'
-                  : 'text-content-muted'
+                !isPlain ? 'bg-accent text-accent-fg' : 'text-content-muted'
               }`}
             >
               RAG
@@ -160,9 +168,7 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
               disabled={disabled}
               onClick={() => onChange({ ...config, mode: 'plain_llm' })}
               className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
-                isPlain
-                  ? 'bg-rose-600 text-white'
-                  : 'text-slate-600 dark:text-slate-400'
+                isPlain ? 'bg-rose-500 text-white' : 'text-content-muted'
               }`}
             >
               Plain LLM
@@ -170,11 +176,80 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-xs">
-          <span className={`font-medium ${isPlain ? 'text-slate-400' : 'text-slate-700 dark:text-slate-300'}`}>
+        {/* Grounding Policy Switch */}
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className={`font-medium ${isPlain ? 'text-content-muted/50' : 'text-content-secondary'}`}>
+            Grounding Policy
+          </span>
+          <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border">
+            <button
+              type="button"
+              disabled={disabled || isPlain}
+              onClick={() => onChange({ ...config, grounding_mode: 'strict' })}
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
+                config.grounding_mode === 'strict' && !isPlain
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-content-muted'
+              }`}
+            >
+              Strict Doc
+            </button>
+            <button
+              type="button"
+              disabled={disabled || isPlain}
+              onClick={() => onChange({ ...config, grounding_mode: 'hybrid_assistant' })}
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
+                config.grounding_mode === 'hybrid_assistant' && !isPlain
+                  ? 'bg-amber-600 text-white'
+                  : 'text-content-muted'
+              }`}
+            >
+              Hybrid
+            </button>
+          </div>
+        </div>
+
+        {/* Embeddings Selector: Base vs Fine-Tuned */}
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className={`font-medium ${isPlain ? 'text-content-muted/50' : 'text-content-secondary'}`}>
+            Embeddings
+          </span>
+          <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border">
+            <button
+              type="button"
+              disabled={disabled || isPlain}
+              onClick={() => onChange({ ...config, embedding_source: 'base' })}
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
+                config.embedding_source === 'base' && !isPlain
+                  ? 'bg-surface-elevated text-content-primary'
+                  : 'text-content-muted'
+              }`}
+            >
+              Base
+            </button>
+            <button
+              type="button"
+              disabled={disabled || isPlain}
+              onClick={() =>
+                onChange({ ...config, embedding_source: 'finetuned', chunking_strategy: 'semantic' })
+              }
+              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
+                config.embedding_source === 'finetuned' && !isPlain
+                  ? 'bg-teal-600 text-white'
+                  : 'text-content-muted'
+              }`}
+            >
+              Fine-Tuned
+            </button>
+          </div>
+        </div>
+
+        {/* Chunk Index */}
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className={`font-medium ${isPlain ? 'text-content-muted/50' : 'text-content-secondary'}`}>
             Chunk Index
           </span>
-          <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-lab-950 border border-slate-200 dark:border-slate-800">
+          <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border">
             <button
               type="button"
               disabled={disabled || isPlain}
@@ -182,7 +257,7 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
               className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
                 config.chunking_strategy === 'semantic' && !isPlain
                   ? 'bg-teal-600 text-white'
-                  : 'text-slate-600 dark:text-slate-400'
+                  : 'text-content-muted'
               }`}
             >
               Semantic
@@ -190,31 +265,57 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
             <button
               type="button"
               disabled={disabled || isPlain}
-              onClick={() => onChange({ ...config, chunking_strategy: 'fixed' })}
+              onClick={() =>
+                onChange({ ...config, chunking_strategy: 'fixed', embedding_source: 'base' })
+              }
               className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
                 config.chunking_strategy === 'fixed' && !isPlain
                   ? 'bg-amber-600 text-white'
-                  : 'text-slate-600 dark:text-slate-400'
+                  : 'text-content-muted'
               }`}
             >
               Fixed
             </button>
           </div>
         </div>
+
+        {/* Auditor Verifier Mode */}
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className={`font-medium ${isPlain || !config.use_claim_verification ? 'text-content-muted/50' : 'text-content-secondary'}`}>
+            Auditor Mode
+          </span>
+          <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border">
+            {AUDITOR_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={disabled || isPlain || !config.use_claim_verification}
+                onClick={() => onChange({ ...config, auditor_mode: opt.id })}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${
+                  config.auditor_mode === opt.id && !isPlain && config.use_claim_verification
+                    ? 'bg-accent text-accent-fg'
+                    : 'text-content-muted'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Individual Stage Toggles */}
-      <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-slate-200/70 dark:border-slate-800 pt-1">
+      <div className="divide-y divide-surface-border border-t border-surface-border pt-1">
         <ToggleRow
           label="BM25 Hybrid (RRF)"
-          description="Fuse bge-base dense + Okapi BM25 (k=60)"
+          description="Fuse dense + Okapi BM25 (k=60)"
           checked={config.use_bm25}
           disabled={disabled || isPlain}
           onToggle={(v) => onChange({ ...config, use_bm25: v })}
         />
         <ToggleRow
           label="Cross-Encoder Reranker"
-          description="bge-reranker-base sigmoid rerank top-20 -> 5"
+          description="bge-reranker-base sigmoid rerank"
           checked={config.use_reranker}
           disabled={disabled || isPlain}
           onToggle={(v) => onChange({ ...config, use_reranker: v })}
@@ -228,14 +329,14 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
         />
         <ToggleRow
           label="CRAG Self-Retry"
-          description="Grade chunks & rewrite if sufficiency < 60%"
+          description="Grade chunks & rewrite < 60%"
           checked={config.use_crag}
           disabled={disabled || isPlain}
           onToggle={(v) => onChange({ ...config, use_crag: v })}
         />
         <ToggleRow
           label="Atomic Claim Audit"
-          description="FactScore decomposition & quote verify"
+          description="FactScore + Local NLI verification"
           checked={config.use_claim_verification}
           disabled={disabled || isPlain}
           onToggle={(v) =>
@@ -248,7 +349,7 @@ export const PipelineToggles: React.FC<PipelineTogglesProps> = ({
         />
         <ToggleRow
           label="Auto Self-Correction"
-          description="Stage 7 rewrite if hallucination > 15%"
+          description="Stage 7 rewrite if halluc > 15%"
           checked={config.use_self_correction}
           disabled={disabled || isPlain || !config.use_claim_verification}
           onToggle={(v) => onChange({ ...config, use_self_correction: v })}

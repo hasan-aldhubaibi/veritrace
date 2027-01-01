@@ -14,13 +14,15 @@ export default {
           card: 'rgb(var(--bg-card) / <alpha-value>)',
           panel: 'rgb(var(--bg-panel) / <alpha-value>)',
           elevated: 'rgb(var(--bg-elevated) / <alpha-value>)',
-          border: 'rgb(var(--border-subtle) / <alpha-value>)',
-          'border-strong': 'rgb(var(--border-strong) / <alpha-value>)',
+          input: 'rgb(var(--bg-input) / <alpha-value>)',
+          border: 'var(--border-default)',
+          'border-strong': 'var(--border-hover)',
         },
         content: {
           primary: 'rgb(var(--text-primary) / <alpha-value>)',
           secondary: 'rgb(var(--text-secondary) / <alpha-value>)',
           muted: 'rgb(var(--text-muted) / <alpha-value>)',
+          placeholder: 'rgb(var(--input-placeholder) / <alpha-value>)',
         },
         accent: {
           DEFAULT: 'rgb(var(--accent) / <alpha-value>)',

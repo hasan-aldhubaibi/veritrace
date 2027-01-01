@@ -1,22 +1,42 @@
 <!doctype html>
-<html lang="en" class="dark" data-theme="pure-black" data-accent="electric-blue">
+<html lang="en" class="dark" data-theme="soft-obsidian" data-accent="soft-indigo">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VeriTrace — Self-Correcting Agentic RAG & Hallucination Auditor</title>
+    <title>VeriTrace v2.0 — Self-Correcting Agentic RAG &amp; Hallucination Auditor</title>
     <script>
       (function () {
         try {
-          var theme = localStorage.getItem('veritrace-surface-theme') || 'pure-black';
-          var accent = localStorage.getItem('veritrace-accent') || 'electric-blue';
-          var lightThemes = { 'crisp-white': true, 'warm-paper': true };
+          var valid = {
+            'soft-obsidian': true,
+            'warm-charcoal': true,
+            'deep-graphite': true,
+            'midnight-forest': true,
+            'nordic-light': true,
+            'warm-paper': true,
+          };
+          var validAccents = {
+            'soft-indigo': true,
+            'sage-emerald': true,
+            'sky-cyan': true,
+            'warm-amber': true,
+            'muted-rose': true,
+            'soft-violet': true,
+          };
+          var savedTheme = localStorage.getItem('veritrace-surface-theme');
+          var savedAccent = localStorage.getItem('veritrace-accent');
+          var theme = valid[savedTheme] ? savedTheme : 'soft-obsidian';
+          var accent = validAccents[savedAccent] ? savedAccent : 'soft-indigo';
+          var lightThemes = { 'nordic-light': true, 'warm-paper': true };
           var root = document.documentElement;
           root.dataset.theme = theme;
           root.dataset.accent = accent;
           if (lightThemes[theme]) {
             root.classList.remove('dark');
+            root.style.colorScheme = 'light';
           } else {
             root.classList.add('dark');
+            root.style.colorScheme = 'dark';
           }
         } catch (e) {}
       })();

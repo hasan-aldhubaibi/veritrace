@@ -102,6 +102,12 @@ def _build_summary_dataframe(report: AblationReport) -> pd.DataFrame:
                 ),
                 "self_correction_triggers": s.self_correction_triggers,
                 "crag_rewrite_triggers": s.crag_rewrite_triggers,
+                "mean_cohens_kappa": s.mean_cohens_kappa,
+                "mean_verifier_agreement_pct": (
+                    round(s.mean_verifier_agreement * 100, 2)
+                    if s.mean_verifier_agreement is not None
+                    else None
+                ),
                 "mean_latency_s": s.mean_latency_s,
                 "p95_latency_s": s.p95_latency_s,
                 "mean_tokens_per_query": s.mean_tokens_per_query,
@@ -265,7 +271,7 @@ def _plot_01_accuracy_faithfulness(summaries: list[ConfigSummary], out_path: Pat
     faith = [_pct_num(s.faithfulness_score) for s in summaries]
     sim = [_pct_num(s.semantic_similarity) for s in summaries]
 
-    fig, ax = plt.subplots(figsize=(11.4, 5.8), dpi=300)
+    fig, ax = plt.subplots(figsize=(12.2, 5.9), dpi=300)
     width = 0.27
     b1 = ax.bar(x - width, acc, width, label="Answer Accuracy (%)", color=_BLUE, edgecolor="#FFFFFF", linewidth=0.9)
     b2 = ax.bar(x, faith, width, label="Faithfulness (%)", color=_TEAL, edgecolor="#FFFFFF", linewidth=0.9)
@@ -399,7 +405,7 @@ def _plot_03_retrieval_ablation(summaries: list[ConfigSummary], out_path: Path) 
 
 def _plot_04_accuracy_latency_tradeoff(summaries: list[ConfigSummary], out_path: Path) -> None:
     _apply_print_style()
-    palette = [_SLATE, _AMBER, _BLUE, _PURPLE, _TEAL]
+    palette = [_SLATE, _AMBER, _BLUE, _PURPLE, "#0D9488", "#059669"]
 
     fig, ax = plt.subplots(figsize=(9.4, 5.6), dpi=300)
     xs = [s.mean_latency_s for s in summaries]
@@ -430,10 +436,11 @@ def _plot_04_accuracy_latency_tradeoff(summaries: list[ConfigSummary], out_path:
 
     # Config-keyed annotation offsets with leader lines to eliminate any overlap or border clipping
     smart_offsets: dict[str, tuple[int, int, str]] = {
-        "hybrid_rerank_rag": (16, 18, "left"),
+        "hybrid_rerank_rag": (16, 20, "left"),
         "plain_llm": (18, 4, "left"),
-        "naive_rag": (14, -32, "left"),
-        "veritrace_full": (-16, -32, "right"),
+        "naive_rag": (14, -30, "left"),
+        "veritrace_full": (-14, -36, "right"),
+        "veritrace_finetuned": (-16, 22, "right"),
         "crag_rag": (0, -34, "center"),
     }
     fallback_offsets = [(12, 16, "left"), (12, -28, "left"), (-12, 16, "right"), (-12, -28, "right")]
@@ -485,9 +492,172 @@ def _plot_04_accuracy_latency_tradeoff(summaries: list[ConfigSummary], out_path:
     plt.close(fig)
 
 
+def plot_05_training_curves_and_confusion(
+    embedder_report: dict[str, object],
+    nli_report: dict[str, object],
+    out_path: Path,
+) -> None:
+    """300-DPI pure white chart: Loss curves for both PyTorch models + 3x3 NLI confusion matrix."""
+    _apply_print_style()
+    fig, axes = plt.subplots(1, 3, figsize=(15.4, 4.9), dpi=300)
+
+    # Panel 1: BGE-small Contrastive Retrieval Loss Curve
+    ax1 = axes[0]
+    emb_epochs = embedder_report.get("epochs", [])
+    if isinstance(emb_epochs, list) and emb_epochs:
+        xs = [int(e["epoch"]) for e in emb_epochs]
+        tr_loss = [float(e["train_loss"]) for e in emb_epochs]
+        va_loss = [float(e["val_loss"]) for e in emb_epochs]
+        ax1.plot(xs[1:] if len(xs) > 1 else xs, tr_loss[1:] if len(tr_loss) > 1 else tr_loss,
+                 marker="o", linewidth=2.2, color=_BLUE, label="Train Loss (batch)")
+        ax1.plot(xs, va_loss, marker="s", linewidth=2.2, color=_TEAL, linestyle="--", label="Val Loss (full pool)")
+        best_ep = int(embedder_report.get("best_epoch", 0))
+        ax1.axvline(best_ep, color=_AMBER, linestyle=":", linewidth=1.4, label=f"Best Epoch ({best_ep})")
+    ax1.set_title("Model #1: BGE-small\nContrastive Retrieval Loss", pad=12, fontsize=11.5)
+    ax1.set_xlabel("Epoch")
+    ax1.set_ylabel("InfoNCE Loss")
+    ax1.grid(True, zorder=0)
+    ax1.spines["top"].set_visible(False)
+    ax1.spines["right"].set_visible(False)
+    ax1.legend(loc="best", fontsize=8.2)
+
+    # Panel 2: Local NLI Verifier Train/Val Loss + Macro-F1
+    ax2 = axes[1]
+    nli_epochs = nli_report.get("epochs", [])
+    if isinstance(nli_epochs, list) and nli_epochs:
+        xs2 = [int(e["epoch"]) for e in nli_epochs]
+        tr2 = [float(e["train_loss"]) for e in nli_epochs]
+        va2 = [float(e["val_loss"]) for e in nli_epochs]
+        f1s = [float(e["val_macro_f1"]) * 100.0 for e in nli_epochs]
+        l1 = ax2.plot(xs2, tr2, marker="o", linewidth=2.2, color=_BLUE, label="Train Loss")
+        l2 = ax2.plot(xs2, va2, marker="s", linewidth=2.2, color=_ROSE, linestyle="--", label="Val Loss")
+        ax2_r = ax2.twinx()
+        l3 = ax2_r.plot(xs2, f1s, marker="^", linewidth=2.0, color=_TEAL, label="Val Macro-F1 (%)")
+        ax2_r.set_ylabel("Val Macro-F1 (%)", color=_TEAL, fontsize=10, fontweight="bold")
+        ax2_r.tick_params(axis="y", labelcolor=_TEAL)
+        ax2_r.set_ylim(0, 108)
+        ax2_r.spines["top"].set_visible(False)
+        lines = l1 + l2 + l3
+        ax2.legend(lines, [l.get_label() for l in lines], loc="lower left", fontsize=7.8)
+    ax2.set_title("Model #2: MiniLM-L6 NLI\nTraining Loss & Val Macro-F1", pad=12, fontsize=11.5)
+    ax2.set_xlabel("Epoch")
+    ax2.set_ylabel("Weighted Cross-Entropy")
+    ax2.grid(True, zorder=0)
+    ax2.spines["top"].set_visible(False)
+
+    # Panel 3: 3x3 Held-Out Validation Confusion Matrix
+    ax3 = axes[2]
+    raw_cm = nli_report.get("confusion_matrix", [[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+    cm = np.asarray(raw_cm, dtype=float)
+    row_sums = cm.sum(axis=1, keepdims=True)
+    cm_norm = np.divide(cm, np.where(row_sums == 0, 1.0, row_sums))
+    im = ax3.imshow(cm_norm, cmap="Blues", vmin=0.0, vmax=1.0, aspect="auto")
+    short_labels = ["Supported", "Partial", "Unsupported"]
+    ax3.set_xticks([0, 1, 2])
+    ax3.set_yticks([0, 1, 2])
+    ax3.set_xticklabels(short_labels, fontsize=9, fontweight="bold")
+    ax3.set_yticklabels(short_labels, fontsize=9, fontweight="bold")
+    ax3.set_xlabel("Predicted Label")
+    ax3.set_ylabel("True Label")
+    best_acc = float(nli_report.get("best_accuracy", 0.0)) * 100.0
+    best_f1 = float(nli_report.get("best_macro_f1", 0.0)) * 100.0
+    ax3.set_title(f"NLI 3×3 Confusion Matrix\n(Acc {best_acc:.1f}% | Macro-F1 {best_f1:.1f}%)", pad=12, fontsize=11.5)
+    for i in range(3):
+        for j in range(3):
+            count_val = int(cm[i, j])
+            pct_val = cm_norm[i, j] * 100.0
+            txt_color = "#FFFFFF" if cm_norm[i, j] > 0.55 else _TEXT_CHARCOAL
+            ax3.text(
+                j, i, f"{count_val}\n({pct_val:.0f}%)",
+                ha="center", va="center", color=txt_color, fontsize=9.2, fontweight="bold"
+            )
+    cbar = fig.colorbar(im, ax=ax3, fraction=0.046, pad=0.04)
+    cbar.set_label("Row Recall", fontsize=8.5)
+
+    fig.suptitle(
+        "VeriTrace v2.0 — Real PyTorch Fine-Tuning Curves & Local NLI Validation Matrix",
+        fontsize=13.5, fontweight="bold", color=_TEXT_CHARCOAL, y=1.03
+    )
+    fig.tight_layout(w_pad=3.2)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, facecolor=_BG_WHITE, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_06_base_vs_finetuned_retrieval(
+    embedder_report: dict[str, object],
+    out_path: Path,
+) -> None:
+    """300-DPI pure white chart comparing Base BGE-small vs Fine-Tuned BGE-small on val split."""
+    _apply_print_style()
+    base = embedder_report.get("base_metrics", {}) or {}
+    ft = embedder_report.get("finetuned_metrics", {}) or {}
+    assert isinstance(base, dict) and isinstance(ft, dict)
+
+    metrics = [
+        ("Recall@1", float(base.get("recall_at_1", 0.0)) * 100.0, float(ft.get("recall_at_1", 0.0)) * 100.0),
+        ("Recall@5", float(base.get("recall_at_5", 0.0)) * 100.0, float(ft.get("recall_at_5", 0.0)) * 100.0),
+        ("MRR@5", float(base.get("mrr_at_5", 0.0)) * 100.0, float(ft.get("mrr_at_5", 0.0)) * 100.0),
+        ("NDCG@5", float(base.get("ndcg_at_5", 0.0)) * 100.0, float(ft.get("ndcg_at_5", 0.0)) * 100.0),
+    ]
+
+    labels = [m[0] for m in metrics]
+    base_vals = [m[1] for m in metrics]
+    ft_vals = [m[2] for m in metrics]
+    x = np.arange(len(labels))
+    width = 0.34
+
+    fig, ax = plt.subplots(figsize=(9.6, 5.2), dpi=300)
+    b1 = ax.bar(x - width / 2, base_vals, width, label="Base BAAI/bge-small-en-v1.5", color=_SLATE, edgecolor="#FFFFFF")
+    b2 = ax.bar(x + width / 2, ft_vals, width, label="Fine-Tuned VeriTrace BGE-small", color=_TEAL, edgecolor="#FFFFFF")
+
+    for bars in (b1, b2):
+        for bar in bars:
+            h = bar.get_height()
+            ax.annotate(
+                f"{h:.1f}%",
+                xy=(bar.get_x() + bar.get_width() / 2.0, h),
+                xytext=(0, 4),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8.8,
+                fontweight="bold",
+                color=_TEXT_CHARCOAL,
+            )
+
+    for idx, (_lbl, bv, fv) in enumerate(metrics):
+        delta = fv - bv
+        top_y = max(bv, fv) + 11.5
+        sign = "+" if delta >= 0 else ""
+        color = _TEAL if delta >= 0 else _ROSE
+        ax.text(
+            idx, top_y, f"{sign}{delta:.1f} pp",
+            ha="center", va="bottom", fontsize=8.0, fontweight="bold", color=color
+        )
+
+    ax.set_title("Domain Adaptation Lift: Base vs. Fine-Tuned BGE-small (Held-Out Validation Split)", pad=28)
+    ax.set_ylabel("Retrieval Score (%)")
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontweight="bold")
+    ax.set_ylim(0, 120)
+    ax.yaxis.grid(True, zorder=0)
+    ax.set_axisbelow(True)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=2, frameon=True)
+
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, facecolor=_BG_WHITE, bbox_inches="tight")
+    plt.close(fig)
+
+
 def export_report_bundle(
     report: AblationReport,
     export_dir: Path,
+    *,
+    models_dir: Path | None = None,
 ) -> tuple[list[Path], Path]:
     """Generate all print-ready CSV, Markdown, LaTeX, 300-DPI PNGs, and a downloadable ZIP."""
     export_dir.mkdir(parents=True, exist_ok=True)
@@ -522,6 +692,21 @@ def export_report_bundle(
         chart_03,
         chart_04,
     ]
+
+    # Include v2.0 PyTorch training charts when training reports exist
+    resolved_models_dir = models_dir or (export_dir.parent.parent / "storage" / "models")
+    emb_report_path = resolved_models_dir / "embedder_training_report.json"
+    nli_report_path = resolved_models_dir / "nli_training_report.json"
+    if emb_report_path.exists() and nli_report_path.exists():
+        import json as _json
+
+        emb_report = _json.loads(emb_report_path.read_text(encoding="utf-8"))
+        nli_report = _json.loads(nli_report_path.read_text(encoding="utf-8"))
+        chart_05 = export_dir / "05_training_curves_and_nli_confusion.png"
+        chart_06 = export_dir / "06_base_vs_finetuned_retrieval.png"
+        plot_05_training_curves_and_confusion(emb_report, nli_report, chart_05)
+        plot_06_base_vs_finetuned_retrieval(emb_report, chart_06)
+        asset_paths.extend([chart_05, chart_06])
 
     zip_path = export_dir.parent / "veritrace_report_assets.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:

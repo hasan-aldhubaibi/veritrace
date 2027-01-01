@@ -216,7 +216,7 @@ export const RetrieverComparisonLab: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Enter a technical query with acronyms, formulas, or constants..."
-            className="flex-1 rounded-xl border border-surface-border-strong bg-surface-panel px-3.5 py-2 text-sm text-content-primary focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent/60"
+            className="flex-1 rounded-xl border border-surface-border bg-surface-input px-3.5 py-2 text-sm text-content-primary placeholder:text-content-placeholder focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent/60"
           />
           <button
             type="submit"
@@ -246,14 +246,27 @@ export const RetrieverComparisonLab: React.FC = () => {
       </div>
 
       {result && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <ComparisonColumn
-            title="Dense Vector Only"
-            subtitle="BAAI/bge-base-en-v1.5 Cosine Similarity"
+            title="Base Dense Only"
+            subtitle="BAAI/bge-base-en-v1.5 Cosine"
             badgeColor="bg-accent text-accent-fg"
             timingMs={result.timings_ms.dense_ms}
             entries={result.dense_only}
             scoreKey="dense"
+          />
+          <ComparisonColumn
+            title="Fine-Tuned Dense"
+            subtitle={
+              result.finetuned_available
+                ? 'VeriTrace Fine-Tuned BGE-small'
+                : 'Train model in Training Studio'
+            }
+            badgeColor="bg-emerald-600 text-white"
+            timingMs={result.timings_ms.finetuned_dense_ms}
+            entries={result.finetuned_dense ?? []}
+            scoreKey="dense"
+            showShift
           />
           <ComparisonColumn
             title="BM25 Sparse Only"
@@ -264,8 +277,8 @@ export const RetrieverComparisonLab: React.FC = () => {
             scoreKey="bm25"
           />
           <ComparisonColumn
-            title="Hybrid RRF + Cross-Encoder"
-            subtitle="RRF (k=60) + BAAI/bge-reranker-base Sigmoid Rerank"
+            title="Hybrid RRF + Rerank"
+            subtitle="RRF (k=60) + bge-reranker-base"
             badgeColor="bg-teal-600 text-white"
             timingMs={(result.timings_ms.rrf_ms ?? 0) + (result.timings_ms.rerank_ms ?? 0)}
             entries={result.hybrid_reranked}

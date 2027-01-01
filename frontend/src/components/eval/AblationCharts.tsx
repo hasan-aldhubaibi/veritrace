@@ -42,11 +42,11 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({
     ? accentMeta.secondaryDarkHex
     : accentMeta.secondaryLightHex;
 
-  const gridStroke = surfaceMeta.borderHex;
+  const gridStroke = surfaceMeta.gridHex;
   const tickColor = surfaceMeta.mutedHex;
   const tooltipStyle: React.CSSProperties = {
     backgroundColor: surfaceMeta.panelHex,
-    borderColor: surfaceMeta.borderHex,
+    borderColor: surfaceMeta.tooltipBorderHex,
     borderRadius: '12px',
     fontSize: '12px',
     color: surfaceMeta.textHex,
@@ -79,8 +79,8 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({
     faithfulness: pct(s.faithfulness_score),
   }));
 
-  const hallColors = ['#E11D48', '#F97316', '#F59E0B', secondaryBarHex, '#10B981'];
-  const scatterColors = ['#71717A', '#F59E0B', primaryBarHex, secondaryBarHex, '#10B981'];
+  const hallColors = ['#E11D48', '#F97316', '#F59E0B', secondaryBarHex, '#14B8A6', '#10B981'];
+  const scatterColors = ['#71717A', '#F59E0B', primaryBarHex, secondaryBarHex, '#14B8A6', '#10B981'];
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -91,7 +91,7 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({
             1. Answer Accuracy, Faithfulness &amp; Unanswerable Abstention (%)
           </h3>
           <p className="text-[11px] text-content-muted">
-            Step-by-step lift across all 5 ablated configurations
+            Step-by-step lift across all {report.summaries.length} ablated configurations
           </p>
         </div>
         <div className="h-72 w-full">

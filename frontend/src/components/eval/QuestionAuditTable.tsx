@@ -21,6 +21,7 @@ const CONFIG_SHORT: Record<EvalConfigName, string> = {
   hybrid_rerank_rag: 'Hybrid+Rerank',
   crag_rag: 'CRAG+Audit',
   veritrace_full: 'VeriTrace Full',
+  veritrace_finetuned: 'VeriTrace+FT',
 };
 
 export const QuestionAuditTable: React.FC<QuestionAuditTableProps> = ({ report }) => {

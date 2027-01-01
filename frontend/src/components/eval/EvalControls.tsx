@@ -33,6 +33,7 @@ const CONFIG_META: { id: EvalConfigName; label: string; hint: string }[] = [
   { id: 'hybrid_rerank_rag', label: 'Hybrid + Rerank', hint: 'Semantic + RRF + Cross-Encoder' },
   { id: 'crag_rag', label: 'CRAG + Audit', hint: 'Decomp + CRAG + Audit (no Stage 7)' },
   { id: 'veritrace_full', label: 'VeriTrace Full', hint: 'All 7 stages + Self-Correction' },
+  { id: 'veritrace_finetuned', label: 'VeriTrace + FT', hint: 'FT BGE-small + Dual NLI Consensus' },
 ];
 
 export const EvalControls: React.FC<EvalControlsProps> = ({
@@ -54,7 +55,7 @@ export const EvalControls: React.FC<EvalControlsProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-base font-bold text-content-primary">
-            Quantitative Evaluation &amp; 5-Configuration Ablation Lab
+            Quantitative Evaluation &amp; 6-Configuration Ablation Lab
           </h1>
           <p className="text-xs text-content-muted mt-0.5">
             Benchmarks all configurations on identical questions with deterministic IR/NLG metrics +
@@ -88,7 +89,7 @@ export const EvalControls: React.FC<EvalControlsProps> = ({
       </div>
 
       {/* Config Checkboxes */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
         {CONFIG_META.map((cfg) => {
           const checked = selectedConfigs.includes(cfg.id);
           return (

@@ -3,20 +3,36 @@
 import type {
   AblationReport,
   ChunkingStrategy,
+  ConversationTurn,
   DatasetInfoResponse,
   DocumentChunksResponse,
   DocumentMetadata,
   EvalConfigName,
   EvalStreamEvent,
   HealthResponse,
+  HistorySummaryItem,
+  KnowledgeGraphResponse,
   LoadCorpusResponse,
+  NliPredictResponse,
   PipelineConfig,
+  QueryResponse,
   RetrieverCompareResponse,
   TraceEvent,
+  TrainingStatusResponse,
+  TrainingStreamEvent,
   UploadResponse,
 } from '../types/api';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
+
+export function isAbortError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err instanceof DOMException && err.name === 'AbortError') return true;
+  if (err instanceof Error && (err.name === 'AbortError' || err.message.toLowerCase().includes('aborted'))) {
+    return true;
+  }
+  return false;
+}
 
 async function handleJson<T>(resp: Response): Promise<T> {
   if (!resp.ok) {
@@ -70,11 +86,26 @@ async function readPostSseStream<TEvent>(
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
 
+  const onAbort = (): void => {
+    void reader.cancel().catch(() => {
+      /* ignore cancel errors */
+    });
+  };
+  if (signal) {
+    if (signal.aborted) {
+      onAbort();
+      throw new DOMException('Request cancelled by user', 'AbortError');
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+  }
+
   const processBuffer = (flush: boolean): void => {
+    if (signal?.aborted) return;
     const frames = buffer.split('\n\n');
     buffer = flush ? '' : (frames.pop() ?? '');
 
     for (const frame of frames) {
+      if (signal?.aborted) return;
       const lines = frame.split(/\r?\n/);
       const dataLines: string[] = [];
       for (const line of lines) {
@@ -90,15 +121,29 @@ async function readPostSseStream<TEvent>(
     }
   };
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) {
-      buffer += decoder.decode();
-      processBuffer(true);
-      break;
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw new DOMException('Request cancelled by user', 'AbortError');
+      }
+      const { value, done } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        processBuffer(true);
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      processBuffer(false);
     }
-    buffer += decoder.decode(value, { stream: true });
-    processBuffer(false);
+  } finally {
+    if (signal) {
+      signal.removeEventListener('abort', onAbort);
+    }
+    try {
+      reader.releaseLock();
+    } catch {
+      /* already released */
+    }
   }
 }
 
@@ -164,8 +209,84 @@ export async function streamQuery(
   config: PipelineConfig,
   onEvent: (event: TraceEvent) => void,
   signal?: AbortSignal,
+  options?: {
+    conversation_history?: ConversationTurn[];
+    use_coreference_rewrite?: boolean;
+    record_history?: boolean;
+  },
 ): Promise<void> {
-  return readPostSseStream<TraceEvent>('/api/query/stream', { query, config }, onEvent, signal);
+  return readPostSseStream<TraceEvent>(
+    '/api/query/stream',
+    {
+      query,
+      config,
+      conversation_history: options?.conversation_history ?? [],
+      use_coreference_rewrite: options?.use_coreference_rewrite ?? false,
+      record_history: options?.record_history ?? true,
+    },
+    onEvent,
+    signal,
+  );
+}
+
+export async function fetchHistory(limit = 30): Promise<HistorySummaryItem[]> {
+  const resp = await fetch(`${API_BASE}/api/history?limit=${limit}`);
+  return handleJson<HistorySummaryItem[]>(resp);
+}
+
+export async function fetchHistoryItem(historyId: string): Promise<QueryResponse> {
+  const resp = await fetch(`${API_BASE}/api/history/${encodeURIComponent(historyId)}`);
+  return handleJson<QueryResponse>(resp);
+}
+
+export async function clearHistory(): Promise<{ cleared: boolean; deleted_count: number }> {
+  const resp = await fetch(`${API_BASE}/api/history`, { method: 'DELETE' });
+  return handleJson<{ cleared: boolean; deleted_count: number }>(resp);
+}
+
+export async function fetchTrainingStatus(): Promise<TrainingStatusResponse> {
+  const resp = await fetch(`${API_BASE}/api/training/status`);
+  return handleJson<TrainingStatusResponse>(resp);
+}
+
+export async function predictLocalNli(
+  evidence: string,
+  claim: string,
+): Promise<NliPredictResponse> {
+  const resp = await fetch(`${API_BASE}/api/training/nli-predict`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ evidence, claim }),
+  });
+  return handleJson<NliPredictResponse>(resp);
+}
+
+export async function streamModelTraining(
+  params: {
+    rebuild_datasets?: boolean;
+    embedder_epochs?: number;
+    nli_epochs?: number;
+    batch_size?: number;
+  },
+  onEvent: (event: TrainingStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return readPostSseStream<TrainingStreamEvent>(
+    '/api/training/run/stream',
+    params,
+    onEvent,
+    signal,
+  );
+}
+
+export async function fetchKnowledgeGraph(): Promise<KnowledgeGraphResponse> {
+  const resp = await fetch(`${API_BASE}/api/graph`);
+  return handleJson<KnowledgeGraphResponse>(resp);
+}
+
+export async function rebuildKnowledgeGraph(): Promise<KnowledgeGraphResponse> {
+  const resp = await fetch(`${API_BASE}/api/graph/build`, { method: 'POST' });
+  return handleJson<KnowledgeGraphResponse>(resp);
 }
 
 export async function fetchEvalDataset(): Promise<DatasetInfoResponse> {

@@ -118,6 +118,27 @@ ABLATION_PRESETS: dict[EvalConfigName, AblationPreset] = {
         pipeline_config=PipelineConfig(
             mode="rag",
             chunking_strategy="semantic",
+            embedding_source="base",
+            auditor_mode="gemini_llm",
+            grounding_mode="strict",
+            use_bm25=True,
+            use_reranker=True,
+            use_query_decomposition=True,
+            use_crag=True,
+            use_claim_verification=True,
+            use_self_correction=True,
+        ),
+    ),
+    "veritrace_finetuned": AblationPreset(
+        name="veritrace_finetuned",
+        display_name="VeriTrace + FT",
+        description="Full 7-stage pipeline + Fine-Tuned BGE-small Embeddings + Dual-Verifier Consensus (Gemini + Local PyTorch NLI).",
+        pipeline_config=PipelineConfig(
+            mode="rag",
+            chunking_strategy="semantic",
+            embedding_source="finetuned",
+            auditor_mode="dual_consensus",
+            grounding_mode="strict",
             use_bm25=True,
             use_reranker=True,
             use_query_decomposition=True,
@@ -134,6 +155,7 @@ ORDERED_CONFIG_NAMES: list[EvalConfigName] = [
     "hybrid_rerank_rag",
     "crag_rag",
     "veritrace_full",
+    "veritrace_finetuned",
 ]
 
 
@@ -337,6 +359,11 @@ def aggregate_ablation_report(
         p95_lat = round(float(np.percentile(latencies, 95)), 3) if latencies else 0.0
         mean_tok = round(float(np.mean(tokens)), 1) if tokens else 0.0
 
+        kappas = [r.cohens_kappa for r in cfg_rows if r.cohens_kappa is not None]
+        agrees = [r.verifier_agreement_rate for r in cfg_rows if r.verifier_agreement_rate is not None]
+        mean_kappa = _mean_or_zero(kappas) if kappas else None
+        mean_agree = _mean_or_zero(agrees) if agrees else None
+
         # Per-category accuracy breakdown
         cat_acc: dict[str, float] = {}
         for cat in ("single_hop", "numerical_exact", "multi_hop", "unanswerable_trap"):
@@ -377,13 +404,15 @@ def aggregate_ablation_report(
                 mean_latency_s=mean_lat,
                 p95_latency_s=p95_lat,
                 mean_tokens_per_query=mean_tok,
+                mean_cohens_kappa=mean_kappa,
+                mean_verifier_agreement=mean_agree,
                 category_accuracy=cat_acc,
             )
         )
 
     by_name = {s.config_name: s for s in summaries}
     deltas: dict[str, float] = {}
-    full = by_name.get("veritrace_full")
+    full = by_name.get("veritrace_finetuned") or by_name.get("veritrace_full")
     naive = by_name.get("naive_rag")
     plain = by_name.get("plain_llm")
 
@@ -479,7 +508,11 @@ class AblationRunner:
                 return cached
 
         response = await self.orchestrator.run_query(
-            QueryRequest(query=question.question, config=preset.pipeline_config)
+            QueryRequest(
+                query=question.question,
+                config=preset.pipeline_config,
+                record_history=False,
+            )
         )
 
         # Deterministic retrieval metrics for RAG configs
@@ -554,6 +587,8 @@ class AblationRunner:
             prompt_tokens=response.token_usage.prompt_tokens,
             completion_tokens=response.token_usage.completion_tokens,
             retrieved_doc_names=[c.filename for c in response.retrieved_chunks],
+            cohens_kappa=response.final_audit.cohens_kappa if response.final_audit else None,
+            verifier_agreement_rate=response.final_audit.agreement_rate if response.final_audit else None,
             from_cache=False,
         )
 

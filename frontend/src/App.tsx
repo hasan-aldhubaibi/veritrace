@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navbar, type NavTab } from './components/layout/Navbar';
+import { ArenaPage } from './pages/ArenaPage';
 import { EvaluationLabPage } from './pages/EvaluationLabPage';
+import { KnowledgeGraphPage } from './pages/KnowledgeGraphPage';
 import { RetrievalExplorerPage } from './pages/RetrievalExplorerPage';
+import { TrainingStudioPage } from './pages/TrainingStudioPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { fetchDocuments, fetchHealth } from './services/apiClient';
 import {
@@ -23,6 +26,7 @@ export function App(): React.ReactElement {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
+  const [pendingQuery, setPendingQuery] = useState<string | null>(null);
 
   useEffect(() => {
     applyThemeToDocument(surfaceTheme, accentColor);
@@ -44,14 +48,14 @@ export function App(): React.ReactElement {
       setSurfaceTheme(
         isValidSurfaceTheme(savedLight) && !getSurfaceThemeMeta(savedLight).isDark
           ? savedLight
-          : 'crisp-white',
+          : 'nordic-light',
       );
     } else {
       const savedDark = window.localStorage.getItem(STORAGE_KEYS.lastDarkTheme);
       setSurfaceTheme(
         isValidSurfaceTheme(savedDark) && getSurfaceThemeMeta(savedDark).isDark
           ? savedDark
-          : 'pure-black',
+          : 'soft-obsidian',
       );
     }
   }, [surfaceTheme]);
@@ -82,6 +86,11 @@ export function App(): React.ReactElement {
     return () => window.clearInterval(timer);
   }, [refreshSystem]);
 
+  const handleQueryConceptInWorkbench = useCallback((conceptQuery: string) => {
+    setPendingQuery(conceptQuery);
+    setActiveTab('workspace');
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col bg-surface-canvas text-content-primary transition-colors duration-150">
       <Navbar
@@ -98,7 +107,26 @@ export function App(): React.ReactElement {
 
       <div className="flex-1">
         {activeTab === 'workspace' && (
-          <WorkspacePage documents={documents} onRefreshDocuments={refreshSystem} />
+          <WorkspacePage
+            documents={documents}
+            onRefreshDocuments={refreshSystem}
+            pendingQuery={pendingQuery}
+            onConsumePendingQuery={() => setPendingQuery(null)}
+          />
+        )}
+        {activeTab === 'arena' && <ArenaPage />}
+        {activeTab === 'training' && (
+          <TrainingStudioPage
+            surfaceTheme={surfaceTheme}
+            accentColor={accentColor}
+            onModelsUpdated={refreshSystem}
+          />
+        )}
+        {activeTab === 'graph' && (
+          <KnowledgeGraphPage
+            surfaceTheme={surfaceTheme}
+            onQueryConcept={handleQueryConceptInWorkbench}
+          />
         )}
         {activeTab === 'evaluation' && (
           <EvaluationLabPage surfaceTheme={surfaceTheme} accentColor={accentColor} />

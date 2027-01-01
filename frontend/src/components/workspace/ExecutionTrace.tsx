@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Ban,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -14,7 +15,7 @@ import {
 export interface LiveStageItem {
   stage: string;
   label: string;
-  status: 'running' | 'completed' | 'skipped' | 'error';
+  status: 'running' | 'completed' | 'skipped' | 'cancelled' | 'error';
   duration_ms?: number;
   summary?: string;
   payload?: Record<string, unknown>;
@@ -117,7 +118,10 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                   )}
                   {item.status === 'skipped' && (
-                    <SkipForward className="w-4 h-4 text-slate-400 shrink-0" />
+                    <SkipForward className="w-4 h-4 text-content-muted shrink-0" />
+                  )}
+                  {item.status === 'cancelled' && (
+                    <Ban className="w-4 h-4 text-amber-400 shrink-0" />
                   )}
                   {item.status === 'error' && (
                     <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
@@ -125,17 +129,22 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                      <span className="text-xs font-semibold text-content-primary">
                         {item.label}
                       </span>
                       {item.status === 'skipped' && (
-                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-slate-500">
+                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-surface-elevated text-content-muted">
                           bypassed
+                        </span>
+                      )}
+                      {item.status === 'cancelled' && (
+                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25">
+                          Cancelled by user
                         </span>
                       )}
                     </div>
                     {item.summary && (
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                      <p className="text-[11px] text-content-muted truncate">
                         {item.summary}
                       </p>
                     )}
@@ -160,28 +169,28 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
               </button>
 
               {isExpanded && item.payload && (
-                <div className="px-3 pb-3 pt-1 border-t border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-lab-950/90 text-xs">
+                <div className="px-3 pb-3 pt-1 border-t border-surface-border bg-surface-card text-xs">
                   {item.stage === 'query_planner' && Array.isArray(item.payload.sub_queries) ? (
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-slate-500">Route:</span>
+                        <span className="text-[11px] font-semibold text-content-muted">Route:</span>
                         <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-accent/10 text-accent-text">
                           {String(item.payload.query_type)}
                         </span>
                       </div>
                       {typeof item.payload.reasoning === 'string' && (
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        <p className="text-[11px] text-content-muted">
                           {item.payload.reasoning}
                         </p>
                       )}
                       <div className="space-y-1 pt-1">
-                        <span className="text-[11px] font-semibold text-slate-500">
+                        <span className="text-[11px] font-semibold text-content-muted">
                           Sub-Queries:
                         </span>
                         {(item.payload.sub_queries as string[]).map((sq, sIdx) => (
                           <div
                             key={sIdx}
-                            className="font-mono text-[11px] px-2 py-1 rounded bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300"
+                            className="font-mono text-[11px] px-2 py-1 rounded bg-surface-panel text-content-secondary border border-surface-border"
                           >
                             {sIdx + 1}. {sq}
                           </div>
@@ -189,7 +198,7 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <pre className="font-mono text-[11px] text-slate-600 dark:text-slate-300 overflow-x-auto whitespace-pre-wrap">
+                    <pre className="font-mono text-[11px] text-content-secondary overflow-x-auto whitespace-pre-wrap">
                       {JSON.stringify(item.payload, null, 2)}
                     </pre>
                   )}

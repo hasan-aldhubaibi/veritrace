@@ -70,9 +70,83 @@ class LocalModelManager:
         self.settings = settings or get_settings()
         self.device: str = "cpu"
         self._embedder: SentenceTransformer | None = None
+        self._finetuned_embedder: SentenceTransformer | None = None
+        self._finetuned_loaded_path: Path | None = None
         self._reranker: CrossEncoder | None = None
         self._lock = threading.Lock()
         self.loaded: bool = False
+
+    def resolve_finetuned_embedder_dir(self) -> Path | None:
+        primary = self.settings.finetuned_embedder_dir
+        if (primary / "modules.json").exists():
+            return primary
+        fallback = self.settings.default_models_dir / "veritrace-bge-finetuned"
+        if (fallback / "modules.json").exists():
+            return fallback
+        return None
+
+    @property
+    def has_finetuned_embedder(self) -> bool:
+        return self.resolve_finetuned_embedder_dir() is not None
+
+    def load_finetuned_embedder(self, force: bool = False) -> SentenceTransformer | None:
+        model_dir = self.resolve_finetuned_embedder_dir()
+        if model_dir is None:
+            return None
+        with self._lock:
+            if not force and self._finetuned_embedder is not None and self._finetuned_loaded_path == model_dir:
+                return self._finetuned_embedder
+            target_device = "cpu"
+            if self.settings.device_preference != "cpu" and torch.cuda.is_available():
+                try:
+                    free_bytes, _ = torch.cuda.mem_get_info()
+                    if free_bytes / (1024**3) >= 0.4:
+                        target_device = "cuda"
+                except Exception:  # noqa: BLE001
+                    target_device = "cpu"
+            logger.info("Loading fine-tuned BGE-small embedder from %s on %s", model_dir, target_device)
+            try:
+                ft_model = SentenceTransformer(str(model_dir), device=target_device, local_files_only=True)
+            except torch.cuda.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                ft_model = SentenceTransformer(str(model_dir), device="cpu", local_files_only=True)
+            self._finetuned_embedder = ft_model
+            self._finetuned_loaded_path = model_dir
+            return ft_model
+
+    def embed_passages_finetuned(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        ft_model = self.load_finetuned_embedder()
+        if ft_model is None:
+            return self.embed_passages(texts)
+        with torch.inference_mode():
+            vectors = ft_model.encode(
+                texts,
+                batch_size=self.settings.embedding_batch_size,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+                convert_to_numpy=True,
+            )
+        return np.asarray(vectors, dtype=np.float32).tolist()
+
+    def embed_query_finetuned(self, query: str) -> list[float]:
+        ft_model = self.load_finetuned_embedder()
+        if ft_model is None:
+            return self.embed_query(query)
+        prefixed = f"{BGE_QUERY_PREFIX}{query.strip()}"
+        with torch.inference_mode():
+            vector = ft_model.encode(
+                [prefixed],
+                batch_size=1,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+                convert_to_numpy=True,
+            )[0]
+        return np.asarray(vector, dtype=np.float32).tolist()
+
+    def reload_finetuned_embedder(self) -> bool:
+        return self.load_finetuned_embedder(force=True) is not None
 
     def load_models(self) -> None:
         """Load embedding and cross-encoder models once into memory."""
@@ -233,6 +307,10 @@ class DocumentStore:
                 metadata={"hnsw:space": "cosine"},
             ),
         }
+        self._finetuned_collection: Any = self._chroma.get_or_create_collection(
+            name="veritrace_semantic_finetuned",
+            metadata={"hnsw:space": "cosine"},
+        )
 
         self._bm25_indices: dict[ChunkingStrategy, dict[str, Any]] = {}
         self._init_sqlite()
@@ -319,6 +397,59 @@ class DocumentStore:
 
     def get_collection(self, strategy: ChunkingStrategy) -> Any:
         return self._collections[strategy]
+
+    def get_finetuned_collection(self) -> Any:
+        return self._finetuned_collection
+
+    def ensure_finetuned_collection_indexed(self, force_rebuild: bool = False) -> int:
+        """Lazily index all semantic chunks into `veritrace_semantic_finetuned` using trained BGE-small."""
+        if not self.models.has_finetuned_embedder:
+            return 0
+        with self._lock:
+            chunks = self.get_all_chunks("semantic")
+            if not chunks:
+                return 0
+            if force_rebuild:
+                try:
+                    self._chroma.delete_collection("veritrace_semantic_finetuned")
+                except Exception:  # noqa: BLE001
+                    pass
+                self._finetuned_collection = self._chroma.get_or_create_collection(
+                    name="veritrace_semantic_finetuned",
+                    metadata={"hnsw:space": "cosine"},
+                )
+
+            existing_ids: set[str] = set()
+            if self._finetuned_collection.count() > 0:
+                existing_data = self._finetuned_collection.get(include=[])
+                existing_ids = set(existing_data.get("ids") or [])
+
+            chunk_id_set = {c.chunk_id for c in chunks}
+            stale_ids = list(existing_ids - chunk_id_set)
+            if stale_ids:
+                self._finetuned_collection.delete(ids=stale_ids)
+
+            missing = [c for c in chunks if c.chunk_id not in existing_ids]
+            if missing:
+                embeddings = self.models.embed_passages_finetuned([c.context_text for c in missing])
+                self._finetuned_collection.upsert(
+                    ids=[c.chunk_id for c in missing],
+                    embeddings=embeddings,
+                    documents=[c.context_text for c in missing],
+                    metadatas=[
+                        {
+                            "doc_id": c.doc_id,
+                            "filename": c.filename,
+                            "title": c.title,
+                            "section_heading": c.section_heading,
+                            "page_number": c.page_number if c.page_number is not None else -1,
+                            "chunk_index": c.chunk_index,
+                            "strategy": c.strategy,
+                        }
+                        for c in missing
+                    ],
+                )
+            return int(self._finetuned_collection.count())
 
     def get_bm25_index(self, strategy: ChunkingStrategy) -> dict[str, Any]:
         return self._bm25_indices.get(strategy, {"chunk_ids": [], "bm25": None})
@@ -540,6 +671,32 @@ class DocumentStore:
             self._rebuild_bm25("semantic")
             self._rebuild_bm25("fixed")
 
+            # Also keep fine-tuned semantic collection synced if trained weights exist
+            if semantic_chunks and self.models.has_finetuned_embedder:
+                try:
+                    ft_embeddings = self.models.embed_passages_finetuned(
+                        [c.context_text for c in semantic_chunks]
+                    )
+                    self._finetuned_collection.upsert(
+                        ids=[c.chunk_id for c in semantic_chunks],
+                        embeddings=ft_embeddings,
+                        documents=[c.context_text for c in semantic_chunks],
+                        metadatas=[
+                            {
+                                "doc_id": c.doc_id,
+                                "filename": c.filename,
+                                "title": c.title,
+                                "section_heading": c.section_heading,
+                                "page_number": c.page_number if c.page_number is not None else -1,
+                                "chunk_index": c.chunk_index,
+                                "strategy": c.strategy,
+                            }
+                            for c in semantic_chunks
+                        ],
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Skipped syncing fine-tuned collection on ingest: %s", exc)
+
             return UploadResponse(
                 document=doc_meta,
                 preview_chunks=semantic_chunks[:5],
@@ -562,6 +719,11 @@ class DocumentStore:
                 if chunks:
                     collection = self._collections[strategy]  # type: ignore[index]
                     collection.delete(ids=[c.chunk_id for c in chunks])
+                    if strategy == "semantic" and self._finetuned_collection.count() > 0:
+                        try:
+                            self._finetuned_collection.delete(ids=[c.chunk_id for c in chunks])
+                        except Exception:  # noqa: BLE001
+                            pass
 
             with self._connect() as conn:
                 conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))

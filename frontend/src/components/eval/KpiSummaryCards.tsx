@@ -22,6 +22,7 @@ function fmtDelta(v: number | undefined, invertSign = false): string {
 
 export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ report }) => {
   const bestSummary =
+    report.summaries.find((s) => s.config_name === 'veritrace_finetuned') ??
     report.summaries.find((s) => s.config_name === 'veritrace_full') ??
     report.summaries[report.summaries.length - 1];
 
@@ -66,7 +67,11 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ report }) => {
         bestSummary.self_correction_recovery_rate !== null
           ? `Recovery ${fmtPct(bestSummary.self_correction_recovery_rate)}`
           : `${bestSummary.self_correction_triggers} self-corrections`,
-      sub: `CRAG Rewrites: ${bestSummary.crag_rewrite_triggers} · Mean Lat: ${bestSummary.mean_latency_s.toFixed(2)}s`,
+      sub: `CRAG: ${bestSummary.crag_rewrite_triggers} · Lat: ${bestSummary.mean_latency_s.toFixed(2)}s${
+        bestSummary.mean_cohens_kappa !== null && bestSummary.mean_cohens_kappa !== undefined
+          ? ` · κ=${bestSummary.mean_cohens_kappa.toFixed(2)}`
+          : ''
+      }`,
       icon: ShieldCheck,
       accent: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/25',
     },
@@ -93,14 +98,14 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ report }) => {
             className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm space-y-2"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-content-muted">
                 {card.title}
               </span>
               <span className={`p-1.5 rounded-lg border ${card.accent}`}>
                 <Icon className="w-4 h-4" />
               </span>
             </div>
-            <div className="text-2xl font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums">
+            <div className="text-2xl font-bold font-mono tracking-tight text-content-primary tabular-nums">
               {card.value}
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px]">

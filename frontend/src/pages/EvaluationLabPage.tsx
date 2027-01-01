@@ -19,6 +19,7 @@ const ALL_CONFIGS: EvalConfigName[] = [
   'hybrid_rerank_rag',
   'crag_rag',
   'veritrace_full',
+  'veritrace_finetuned',
 ];
 
 export const EvaluationLabPage: React.FC<EvaluationLabPageProps> = ({
@@ -26,7 +27,7 @@ export const EvaluationLabPage: React.FC<EvaluationLabPageProps> = ({
   accentColor,
 }) => {
   const [selectedConfigs, setSelectedConfigs] = useState<EvalConfigName[]>([...ALL_CONFIGS]);
-  const [maxQuestions, setMaxQuestions] = useState<number>(10);
+  const [maxQuestions, setMaxQuestions] = useState<number>(25);
   const [useCache, setUseCache] = useState<boolean>(true);
   const [dataset, setDataset] = useState<DatasetInfoResponse | null>(null);
   const [report, setReport] = useState<AblationReport | null>(null);

@@ -93,7 +93,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
               <span className="text-[11px] font-semibold uppercase tracking-wider text-content-muted">
                 Dark Surface Themes
               </span>
-              <span className="text-[10px] font-mono text-content-muted">OLED Default</span>
+              <span className="text-[10px] font-mono text-content-muted">Matte Default</span>
             </div>
             <div className="grid grid-cols-1 gap-1">
               {darkThemes.map((t) => {

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import datetime, timezone
 
 from app.schemas.documents import RetrievedChunk
@@ -24,6 +24,7 @@ from app.services.claim_auditor import ClaimAuditor
 from app.services.crag_grader import CragGrader
 from app.services.generator import AnswerGenerator, detect_abstention
 from app.services.llm_client import GeminiClient, LLMCallMetrics
+from app.services.local_nli import LocalNliVerifier
 from app.services.query_planner import QueryPlanner
 from app.services.retriever import HybridRetriever
 
@@ -75,20 +76,33 @@ class VeriTraceOrchestrator:
         self,
         retriever: HybridRetriever,
         llm_client: GeminiClient,
+        local_nli: LocalNliVerifier | None = None,
     ) -> None:
         self.retriever = retriever
         self.llm = llm_client
         self.planner = QueryPlanner(llm_client)
         self.crag = CragGrader(llm_client)
         self.generator = AnswerGenerator(llm_client)
-        self.auditor = ClaimAuditor(llm_client)
+        self.local_nli = local_nli or LocalNliVerifier()
+        self.auditor = ClaimAuditor(llm_client, local_nli=self.local_nli)
 
     async def stream_query(
-        self, request: QueryRequest
+        self,
+        request: QueryRequest,
+        is_disconnected: Callable[[], Awaitable[bool]] | None = None,
     ) -> AsyncGenerator[TraceEvent, None]:
         """Run the configured pipeline and yield structured SSE TraceEvents at every stage."""
+        async def _aborted() -> bool:
+            if is_disconnected is None:
+                return False
+            try:
+                return await is_disconnected()
+            except Exception:  # noqa: BLE001
+                return False
+
         overall_start = time.perf_counter()
         query = request.query.strip()
+        resolved_query: str | None = None
         config: PipelineConfig = request.config
         token_usage = TokenUsage()
         stages: list[StageTrace] = []
@@ -101,11 +115,14 @@ class VeriTraceOrchestrator:
         initial_audit: AuditReport | None = None
         final_audit: AuditReport | None = None
         self_correction_diff: SelfCorrectionDiffData | None = None
+        outside_kb = False
 
         try:
             # ------------------------------------------------------------------
             # PLAIN LLM MODE (No Retrieval Baseline)
             # ------------------------------------------------------------------
+            if await _aborted():
+                return
             if config.mode == "plain_llm":
                 stage_key = "generator"
                 yield TraceEvent(
@@ -162,6 +179,18 @@ class VeriTraceOrchestrator:
             # ------------------------------------------------------------------
             # STAGE 1: ADAPTIVE QUERY ROUTER & MULTI-HOP DECOMPOSER
             # ------------------------------------------------------------------
+            if await _aborted():
+                return
+            effective_query = query
+            if request.use_coreference_rewrite and request.conversation_history:
+                rewritten_cf, cf_metrics = await self.planner.resolve_coreference(
+                    query, request.conversation_history
+                )
+                _record_usage(token_usage, cf_metrics)
+                if rewritten_cf and rewritten_cf.lower() != query.lower():
+                    resolved_query = rewritten_cf
+                    effective_query = rewritten_cf
+
             yield TraceEvent(
                 type="stage_start",
                 stage="query_planner",
@@ -169,7 +198,7 @@ class VeriTraceOrchestrator:
                 timestamp=_now_iso(),
             )
             t1 = time.perf_counter()
-            query_plan, plan_metrics = await self.planner.plan(query, config)
+            query_plan, plan_metrics = await self.planner.plan(effective_query, config)
             _record_usage(token_usage, plan_metrics)
             dur1 = round((time.perf_counter() - t1) * 1000.0, 2)
 
@@ -200,6 +229,8 @@ class VeriTraceOrchestrator:
             # ------------------------------------------------------------------
             # STAGE 2: HYBRID RETRIEVAL & RECIPROCAL RANK FUSION (RRF)
             # ------------------------------------------------------------------
+            if await _aborted():
+                return
             retrieval_label = (
                 "Hybrid Retrieval (Dense + BM25 + RRF)"
                 if config.use_bm25
@@ -249,6 +280,8 @@ class VeriTraceOrchestrator:
             # ------------------------------------------------------------------
             # STAGE 3: CROSS-ENCODER NEURAL RERANKING
             # ------------------------------------------------------------------
+            if await _aborted():
+                return
             yield TraceEvent(
                 type="stage_start",
                 stage="reranker",
@@ -258,7 +291,7 @@ class VeriTraceOrchestrator:
             t3 = time.perf_counter()
             final_chunks = await asyncio.to_thread(
                 self.retriever.rerank_candidates,
-                query,
+                effective_query,
                 candidates,
                 top_k_final=config.top_k_final,
                 use_reranker=config.use_reranker,
@@ -296,6 +329,8 @@ class VeriTraceOrchestrator:
             # ------------------------------------------------------------------
             # STAGE 4: CORRECTIVE RAG (CRAG) RELEVANCE GRADER & REWRITE LOOP
             # ------------------------------------------------------------------
+            if await _aborted():
+                return
             if config.use_crag:
                 yield TraceEvent(
                     type="stage_start",
@@ -316,6 +351,8 @@ class VeriTraceOrchestrator:
                     and retry_count < config.max_crag_retries
                     and final_chunks
                 ):
+                    if await _aborted():
+                        return
                     retry_count += 1
                     rewritten_query, rw_metrics = await self.crag.rewrite_query(
                         query, final_chunks, crag_eval
@@ -377,8 +414,10 @@ class VeriTraceOrchestrator:
                 )
 
             # ------------------------------------------------------------------
-            # STAGE 5: GROUNDED CITED ANSWER GENERATION
+            # STAGE 5: GROUNDED CITED ANSWER GENERATION (or HYBRID ASSISTANT)
             # ------------------------------------------------------------------
+            if await _aborted():
+                return
             yield TraceEvent(
                 type="stage_start",
                 stage="generator",
@@ -387,30 +426,49 @@ class VeriTraceOrchestrator:
             )
             t5 = time.perf_counter()
             insufficient_flag = bool(crag_eval and crag_eval.insufficient_evidence)
-            initial_draft, gen_metrics = await self.generator.generate_grounded(
-                query,
-                final_chunks,
-                insufficient_evidence=insufficient_flag,
+            is_out_of_scope_hybrid = (
+                config.grounding_mode == "hybrid_assistant"
+                and (
+                    insufficient_flag
+                    or (query_plan is not None and query_plan.query_type == "OUT_OF_SCOPE")
+                    or len(final_chunks) == 0
+                )
             )
+
+            if is_out_of_scope_hybrid:
+                outside_kb = True
+                initial_draft, gen_metrics = await self.generator.generate_hybrid_assistant(effective_query)
+                gen_summary = "Outside Knowledge Base — answered using general LLM assistant mode."
+            else:
+                initial_draft, gen_metrics = await self.generator.generate_grounded(
+                    effective_query,
+                    final_chunks,
+                    insufficient_evidence=insufficient_flag,
+                )
+                gen_summary = (
+                    "Generated calibrated abstention (insufficient corpus evidence)."
+                    if detect_abstention(initial_draft)
+                    else f"Generated grounded cited draft ({len(initial_draft.split())} words, {gen_metrics.total_tokens} tokens)."
+                )
             _record_usage(token_usage, gen_metrics)
             dur5 = round((time.perf_counter() - t5) * 1000.0, 2)
             final_answer = initial_draft
 
-            gen_summary = (
-                "Generated calibrated abstention (insufficient corpus evidence)."
-                if detect_abstention(initial_draft)
-                else f"Generated grounded cited draft ({len(initial_draft.split())} words, {gen_metrics.total_tokens} tokens)."
-            )
             trace5 = StageTrace(
                 stage="generator",
-                label="Grounded Cited Answer Generator",
+                label=(
+                    "Hybrid Assistant Generator (Outside KB)"
+                    if outside_kb
+                    else "Grounded Cited Answer Generator"
+                ),
                 status="completed",
                 duration_ms=dur5,
                 summary=gen_summary,
                 payload={
                     "word_count": len(initial_draft.split()),
                     "insufficient_evidence": insufficient_flag,
-                    "is_abstention": detect_abstention(initial_draft),
+                    "outside_knowledge_base": outside_kb,
+                    "is_abstention": False if outside_kb else detect_abstention(initial_draft),
                 },
             )
             stages.append(trace5)
@@ -426,16 +484,26 @@ class VeriTraceOrchestrator:
             # ------------------------------------------------------------------
             # STAGE 6: ATOMIC CLAIM DECOMPOSITION & HALLUCINATION AUDITOR
             # ------------------------------------------------------------------
-            if config.use_claim_verification:
+            if await _aborted():
+                return
+            if config.use_claim_verification and not outside_kb:
+                auditor_label = {
+                    "dual_consensus": "Dual-Verifier Consensus Auditor (Gemini + Local NLI)",
+                    "local_nli": "Local Trained PyTorch NLI Auditor (Zero API)",
+                    "gemini_llm": "Atomic Claim Decomposition & Auditor",
+                }.get(config.auditor_mode, "Atomic Claim Decomposition & Auditor")
                 yield TraceEvent(
                     type="stage_start",
                     stage="claim_auditor",
-                    label="Atomic Claim Decomposition & Auditor",
+                    label=auditor_label,
                     timestamp=_now_iso(),
                 )
                 t6 = time.perf_counter()
                 initial_audit, audit_metrics = await self.auditor.audit(
-                    query, initial_draft, final_chunks
+                    effective_query,
+                    initial_draft,
+                    final_chunks,
+                    auditor_mode=config.auditor_mode,
                 )
                 _record_usage(token_usage, audit_metrics)
                 dur6 = round((time.perf_counter() - t6) * 1000.0, 2)
@@ -448,30 +516,39 @@ class VeriTraceOrchestrator:
                     audit=initial_audit,
                 )
 
+                kappa_suffix = (
+                    f" | κ={initial_audit.cohens_kappa:.2f}"
+                    if initial_audit.cohens_kappa is not None
+                    else ""
+                )
                 audit_summary = (
                     "Verified clean abstention (0 fabricated claims, 100% faithfulness)."
                     if initial_audit.is_abstention
                     else (
-                        f"Audited {len(initial_audit.claims)} claims: "
+                        f"Audited {len(initial_audit.claims)} claims via {initial_audit.auditor_mode}: "
                         f"{initial_audit.supported_count} supported, "
                         f"{initial_audit.partially_supported_count} partial, "
                         f"{initial_audit.unsupported_count} unsupported "
-                        f"(Faithfulness {initial_audit.faithfulness_score:.0%})."
+                        f"(Faith {initial_audit.faithfulness_score:.0%}{kappa_suffix})."
                     )
                 )
                 trace6 = StageTrace(
                     stage="claim_auditor",
-                    label="Atomic Claim Decomposition & Auditor",
+                    label=auditor_label,
                     status="completed",
                     duration_ms=dur6,
                     summary=audit_summary,
                     payload={
+                        "auditor_mode": initial_audit.auditor_mode,
                         "total_claims": len(initial_audit.claims),
                         "supported_count": initial_audit.supported_count,
                         "partially_supported_count": initial_audit.partially_supported_count,
                         "unsupported_count": initial_audit.unsupported_count,
                         "faithfulness_score": initial_audit.faithfulness_score,
                         "hallucination_rate": initial_audit.hallucination_rate,
+                        "cohens_kappa": initial_audit.cohens_kappa,
+                        "agreement_rate": initial_audit.agreement_rate,
+                        "local_nli_latency_ms": initial_audit.local_nli_latency_ms,
                     },
                 )
                 stages.append(trace6)
@@ -497,6 +574,8 @@ class VeriTraceOrchestrator:
                 )
 
                 if should_correct:
+                    if await _aborted():
+                        return
                     yield TraceEvent(
                         type="self_correction_triggered",
                         stage="self_corrector",
@@ -511,12 +590,15 @@ class VeriTraceOrchestrator:
                     )
                     t7 = time.perf_counter()
                     corrected_answer, sc_metrics = await self.auditor.self_correct(
-                        query, final_chunks, initial_draft, initial_audit
+                        effective_query, final_chunks, initial_draft, initial_audit
                     )
                     _record_usage(token_usage, sc_metrics)
 
                     re_audit, re_audit_metrics = await self.auditor.audit(
-                        query, corrected_answer, final_chunks
+                        effective_query,
+                        corrected_answer,
+                        final_chunks,
+                        auditor_mode=config.auditor_mode,
                     )
                     _record_usage(token_usage, re_audit_metrics)
                     dur7 = round((time.perf_counter() - t7) * 1000.0, 2)
@@ -598,6 +680,7 @@ class VeriTraceOrchestrator:
 
             response = QueryResponse(
                 query=query,
+                resolved_query=resolved_query,
                 config=config,
                 query_plan=query_plan,
                 retrieved_chunks=final_chunks,
@@ -607,7 +690,8 @@ class VeriTraceOrchestrator:
                 initial_audit=initial_audit,
                 final_audit=final_audit,
                 self_correction=self_correction_diff,
-                is_abstention=is_abs_final,
+                is_abstention=False if outside_kb else is_abs_final,
+                outside_knowledge_base=outside_kb,
                 stages=stages,
                 total_latency_ms=total_ms,
                 token_usage=token_usage,

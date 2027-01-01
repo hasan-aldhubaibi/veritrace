@@ -1,6 +1,9 @@
-/** Complete strict TypeScript contracts mirroring VeriTrace backend Pydantic v2 schemas. */
+/** Complete strict TypeScript contracts mirroring VeriTrace v2.0 backend Pydantic v2 schemas. */
 
 export type ChunkingStrategy = 'semantic' | 'fixed';
+export type EmbeddingSource = 'base' | 'finetuned';
+export type AuditorMode = 'gemini_llm' | 'local_nli' | 'dual_consensus';
+export type GroundingMode = 'strict' | 'hybrid_assistant';
 export type FileType = 'pdf' | 'md' | 'txt';
 export type CragGradeLabel = 'RELEVANT' | 'AMBIGUOUS' | 'IRRELEVANT';
 export type ClaimVerdict = 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'UNSUPPORTED';
@@ -14,12 +17,16 @@ export type EvalConfigName =
   | 'naive_rag'
   | 'hybrid_rerank_rag'
   | 'crag_rag'
-  | 'veritrace_full';
+  | 'veritrace_full'
+  | 'veritrace_finetuned';
 
 export interface HealthResponse {
   status: string;
+  version?: string;
   embedding_model: string;
   reranker_model: string;
+  finetuned_embedder_ready?: boolean;
+  local_nli_ready?: boolean;
   device: string;
   models_loaded: boolean;
   gemini_fast_model: string;
@@ -112,15 +119,25 @@ export interface RetrieverCompareResponse {
   query: string;
   strategy: ChunkingStrategy;
   dense_only: RetrieverCompareEntry[];
+  finetuned_dense: RetrieverCompareEntry[];
+  finetuned_available: boolean;
   bm25_only: RetrieverCompareEntry[];
   hybrid_rrf: RetrieverCompareEntry[];
   hybrid_reranked: RetrieverCompareEntry[];
   timings_ms: Record<string, number>;
 }
 
+export interface ConversationTurn {
+  query: string;
+  answer_summary: string;
+}
+
 export interface PipelineConfig {
   mode: 'plain_llm' | 'rag';
   chunking_strategy: ChunkingStrategy;
+  embedding_source: EmbeddingSource;
+  auditor_mode: AuditorMode;
+  grounding_mode: GroundingMode;
   use_bm25: boolean;
   use_reranker: boolean;
   use_query_decomposition: boolean;
@@ -137,6 +154,9 @@ export interface PipelineConfig {
 export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   mode: 'rag',
   chunking_strategy: 'semantic',
+  embedding_source: 'finetuned',
+  auditor_mode: 'dual_consensus',
+  grounding_mode: 'strict',
   use_bm25: true,
   use_reranker: true,
   use_query_decomposition: true,
@@ -181,6 +201,11 @@ export interface VerifiedClaim {
   supporting_chunk_index: number | null;
   supporting_quote: string | null;
   explanation: string;
+  gemini_verdict?: ClaimVerdict | null;
+  gemini_confidence?: number | null;
+  local_nli_verdict?: ClaimVerdict | null;
+  local_nli_confidence?: number | null;
+  verifiers_agree?: boolean | null;
 }
 
 export interface AuditReport {
@@ -191,6 +216,10 @@ export interface AuditReport {
   faithfulness_score: number;
   hallucination_rate: number;
   is_abstention: boolean;
+  auditor_mode?: string;
+  cohens_kappa?: number | null;
+  agreement_rate?: number | null;
+  local_nli_latency_ms?: number | null;
 }
 
 export interface TokenUsage {
@@ -203,7 +232,7 @@ export interface TokenUsage {
 export interface StageTrace {
   stage: string;
   label: string;
-  status: 'completed' | 'skipped' | 'error';
+  status: 'completed' | 'skipped' | 'cancelled' | 'error';
   duration_ms: number;
   summary: string;
   payload: Record<string, unknown>;
@@ -223,6 +252,7 @@ export interface SelfCorrectionDiffData {
 
 export interface QueryResponse {
   query: string;
+  resolved_query?: string | null;
   config: PipelineConfig;
   query_plan: QueryPlan | null;
   retrieved_chunks: RetrievedChunk[];
@@ -233,6 +263,8 @@ export interface QueryResponse {
   final_audit: AuditReport | null;
   self_correction: SelfCorrectionDiffData | null;
   is_abstention: boolean;
+  outside_knowledge_base?: boolean;
+  history_id?: string | null;
   stages: StageTrace[];
   total_latency_ms: number;
   token_usage: TokenUsage;
@@ -263,6 +295,180 @@ export interface TraceEvent {
   initial_hallucination_rate?: number;
   response?: QueryResponse;
   message?: string;
+}
+
+export interface HistorySummaryItem {
+  history_id: string;
+  created_at: string;
+  query: string;
+  mode: string;
+  embedding_source: string;
+  auditor_mode: string;
+  grounding_mode: string;
+  faithfulness_score: number | null;
+  hallucination_rate: number | null;
+  cohens_kappa: number | null;
+  total_latency_ms: number;
+  total_tokens: number;
+  is_abstention: boolean;
+  outside_knowledge_base: boolean;
+}
+
+export interface EmbedderEpochMetric {
+  epoch: number;
+  train_loss: number;
+  val_loss: number;
+  recall_at_1: number;
+  recall_at_5: number;
+  mrr_at_5: number;
+  ndcg_at_5: number;
+}
+
+export interface EmbedderTrainingReport {
+  model_name: string;
+  base_model: string;
+  loss_function: string;
+  device: string;
+  fp16_amp: boolean;
+  batch_size: number;
+  learning_rate: number;
+  epochs_completed: number;
+  best_epoch: number;
+  train_samples: number;
+  val_samples: number;
+  corpus_pool_size: number;
+  training_time_s: number;
+  created_at: string;
+  base_metrics: Record<string, number>;
+  finetuned_metrics: Record<string, number>;
+  lift: Record<string, number>;
+  epochs: EmbedderEpochMetric[];
+}
+
+export interface NliEpochMetric {
+  epoch: number;
+  train_loss: number;
+  val_loss: number;
+  val_accuracy: number;
+  val_macro_f1: number;
+}
+
+export interface NliTrainingReport {
+  model_name: string;
+  base_model: string;
+  loss_function: string;
+  labels: ClaimVerdict[];
+  device: string;
+  fp16_amp: boolean;
+  batch_size: number;
+  learning_rate: number;
+  epochs_completed: number;
+  best_epoch: number;
+  train_samples: number;
+  val_samples: number;
+  training_time_s: number;
+  created_at: string;
+  best_accuracy: number;
+  best_macro_f1: number;
+  best_val_loss: number;
+  confusion_matrix: number[][];
+  per_class: Record<string, { precision: number; recall: number; f1: number; support: number }>;
+  epochs: NliEpochMetric[];
+}
+
+export interface DatasetManifest {
+  created_at: string;
+  seed: number;
+  corpus_chunk_count: number;
+  eval_questions_checked: number;
+  zero_leakage_verified: boolean;
+  retrieval_triplets: {
+    total: number;
+    train: number;
+    val: number;
+    rejected_for_leakage: number;
+    max_eval_similarity: number;
+  };
+  nli_claims: {
+    total: number;
+    train: number;
+    val: number;
+    class_counts: Record<string, number>;
+    perturbation_counts: Record<string, number>;
+    rejected_for_leakage: number;
+    max_eval_similarity: number;
+  };
+}
+
+export interface TrainingStatusResponse {
+  finetuned_embedder_ready: boolean;
+  local_nli_ready: boolean;
+  dataset_manifest: DatasetManifest | null;
+  embedder_report: EmbedderTrainingReport | null;
+  nli_report: NliTrainingReport | null;
+}
+
+export interface NliPredictResponse {
+  verdict: ClaimVerdict;
+  confidence: number;
+  probabilities: Record<ClaimVerdict, number>;
+  latency_ms: number;
+  device: string;
+}
+
+export interface TrainingStreamEvent {
+  type: 'stage' | 'dataset_ready' | 'epoch' | 'model_complete' | 'training_complete' | 'cancelled' | 'error';
+  stage?: string;
+  message?: string;
+  model?: 'embedder' | 'nli';
+  data?: EmbedderEpochMetric | NliEpochMetric;
+  manifest?: DatasetManifest;
+  report?: EmbedderTrainingReport | NliTrainingReport;
+  dataset_manifest?: DatasetManifest;
+  embedder_report?: EmbedderTrainingReport;
+  nli_report?: NliTrainingReport;
+}
+
+export interface GraphNodeChunk {
+  chunk_id: string;
+  filename: string;
+  section_heading: string;
+  snippet: string;
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  category: string;
+  primary_doc: string;
+  documents: string[];
+  color: string;
+  is_bridge: boolean;
+  mention_count: number;
+  degree: number;
+  x: number;
+  y: number;
+  chunks: GraphNodeChunk[];
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  weight: number;
+  shared_chunks: number;
+  shared_docs: string[];
+  cross_document: boolean;
+}
+
+export interface KnowledgeGraphResponse {
+  created_at: string;
+  document_count: number;
+  node_count: number;
+  edge_count: number;
+  cross_doc_edge_count: number;
+  documents: { filename: string; color: string }[];
+  nodes: GraphNode[];
+  edges: GraphEdge[];
 }
 
 export interface BenchmarkQuestion {
@@ -316,6 +522,8 @@ export interface QuestionResult {
   prompt_tokens: number;
   completion_tokens: number;
   retrieved_doc_names: string[];
+  cohens_kappa?: number | null;
+  verifier_agreement_rate?: number | null;
   from_cache: boolean;
 }
 
@@ -346,6 +554,8 @@ export interface ConfigSummary {
   mean_latency_s: number;
   p95_latency_s: number;
   mean_tokens_per_query: number;
+  mean_cohens_kappa?: number | null;
+  mean_verifier_agreement?: number | null;
   category_accuracy: Record<string, number>;
 }
 
