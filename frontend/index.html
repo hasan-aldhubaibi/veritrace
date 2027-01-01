@@ -1,11 +1,28 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-theme="pure-black" data-accent="electric-blue">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VeriTrace — Self-Correcting Agentic RAG & Hallucination Auditor</title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('veritrace-surface-theme') || 'pure-black';
+          var accent = localStorage.getItem('veritrace-accent') || 'electric-blue';
+          var lightThemes = { 'crisp-white': true, 'warm-paper': true };
+          var root = document.documentElement;
+          root.dataset.theme = theme;
+          root.dataset.accent = accent;
+          if (lightThemes[theme]) {
+            root.classList.remove('dark');
+          } else {
+            root.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-slate-50 text-slate-900 dark:bg-lab-950 dark:text-slate-100 antialiased selection:bg-blue-500/30">
+  <body class="bg-surface-canvas text-content-primary antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

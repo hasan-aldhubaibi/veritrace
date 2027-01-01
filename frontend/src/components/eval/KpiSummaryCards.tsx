@@ -49,7 +49,7 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ report }) => {
       delta: `${fmtDelta(accLift)} ${accBaselineLabel}`,
       sub: `${bestSummary.display_name} · SemSim ${fmtPct(bestSummary.semantic_similarity)}`,
       icon: Award,
-      accent: 'text-blue-500 bg-blue-500/10 border-blue-500/25',
+      accent: 'text-accent-text bg-accent/10 border-accent/25',
     },
     {
       title: 'Hallucination Rate',
@@ -90,7 +90,7 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ report }) => {
         return (
           <div
             key={card.title}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 shadow-sm space-y-2"
+            className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm space-y-2"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">

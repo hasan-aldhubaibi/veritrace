@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Layers, Loader2 } from 'lucide-react';
 import { fetchDocumentChunks } from '../../services/apiClient';
 import type { Chunk, ChunkingStrategy, DocumentMetadata } from '../../types/api';
+import { MathMarkdown } from '../common/MathMarkdown';
 
 interface ChunkViewerProps {
   documents: DocumentMetadata[];
@@ -32,14 +33,14 @@ export const ChunkViewer: React.FC<ChunkViewerProps> = ({ documents }) => {
   }, [selectedDocId, strategy]);
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-4 shadow-sm">
+    <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Layers className="w-4 h-4 text-teal-500" />
+          <h2 className="text-sm font-bold text-content-primary flex items-center gap-2">
+            <Layers className="w-4 h-4 text-accent-text" />
             Document Chunk Boundary Inspector
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-content-muted">
             Toggle between Structure-Aware Semantic Chunks and Naive 1000-char Fixed Windows to
             inspect headings, overlap, and token counts.
           </p>
@@ -103,7 +104,7 @@ export const ChunkViewer: React.FC<ChunkViewerProps> = ({ documents }) => {
           {chunks.map((ch) => (
             <div
               key={ch.chunk_id}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-lab-950/60 p-3 space-y-2"
+              className="rounded-xl border border-surface-border bg-surface-panel/70 p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -125,9 +126,9 @@ export const ChunkViewer: React.FC<ChunkViewerProps> = ({ documents }) => {
                 </div>
               )}
 
-              <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-44 overflow-y-auto">
-                {ch.text}
-              </p>
+              <div className="text-xs leading-relaxed text-content-secondary bg-surface-card rounded-lg p-2.5 border border-surface-border max-h-56 overflow-y-auto pr-1.5">
+                <MathMarkdown content={ch.text} />
+              </div>
             </div>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   BookOpenCheck,
   Cpu,
@@ -9,17 +10,25 @@ import {
   SearchCode,
   ShieldCheck,
   Sun,
-  AlertTriangle,
 } from 'lucide-react';
+import {
+  getSurfaceThemeMeta,
+  type AccentColorId,
+  type SurfaceThemeId,
+} from '../../theme/themes';
 import type { HealthResponse } from '../../types/api';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 export type NavTab = 'workspace' | 'evaluation' | 'explorer';
 
 interface NavbarProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
+  surfaceTheme: SurfaceThemeId;
+  accentColor: AccentColorId;
+  onSelectSurface: (theme: SurfaceThemeId) => void;
+  onSelectAccent: (accent: AccentColorId) => void;
+  onToggleDarkLight: () => void;
   health: HealthResponse | null;
   healthError: string | null;
 }
@@ -33,38 +42,42 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   onTabChange,
-  theme,
-  onToggleTheme,
+  surfaceTheme,
+  accentColor,
+  onSelectSurface,
+  onSelectAccent,
+  onToggleDarkLight,
   health,
   healthError,
 }) => {
   const isHealthy = Boolean(health && health.status === 'ok');
+  const isDark = getSurfaceThemeMeta(surfaceTheme).isDark;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/90 bg-white/90 dark:bg-lab-950/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-surface-border bg-surface-canvas/90 backdrop-blur-md">
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         {/* Brand Identity */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-teal-500 flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
-            <ShieldCheck className="w-5 h-5 text-white" />
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-accent to-accent-secondary flex items-center justify-center shadow-lg shadow-black/25 shrink-0">
+            <ShieldCheck className="w-5 h-5 text-accent-fg" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              <span className="text-lg font-bold tracking-tight text-content-primary">
                 VeriTrace
               </span>
-              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider rounded bg-accent/10 text-accent-text border border-accent/25">
                 7-Stage Agentic RAG
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-content-muted truncate">
               Self-Correcting Agentic RAG &amp; Hallucination Auditor
             </p>
           </div>
         </div>
 
         {/* Primary Navigation Tabs */}
-        <nav className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-lab-900 border border-slate-200 dark:border-slate-800">
+        <nav className="flex items-center gap-1 p-1 rounded-xl bg-surface-panel border border-surface-border">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -75,8 +88,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={() => onTabChange(item.id)}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
                   active
-                    ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200/80 dark:border-slate-700'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-surface-card text-accent-text shadow-sm border border-surface-border-strong'
+                    : 'text-content-muted hover:text-content-primary'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -86,10 +99,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* System Telemetry Pill + Theme Toggle */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* System Telemetry Pill + Theme Switcher + Quick Light/Dark Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
           <div
-            className="hidden xl:flex items-center gap-2.5 px-3 py-1.5 rounded-full text-xs border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-lab-900"
+            className="hidden xl:flex items-center gap-2.5 px-3 py-1.5 rounded-full text-xs border border-surface-border bg-surface-card"
             title={
               healthError
                 ? `Backend unreachable: ${healthError}`
@@ -110,16 +123,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
             {health ? (
               <>
-                <span className="font-mono font-medium text-slate-700 dark:text-slate-200">
+                <span className="font-mono font-medium text-content-primary">
                   {health.gemini_fast_model}
                 </span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 font-mono">
+                <span className="text-surface-border-strong">|</span>
+                <span className="inline-flex items-center gap-1 text-content-muted font-mono">
                   <Cpu className="w-3.5 h-3.5" />
                   {health.device.toUpperCase()}
                 </span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 tabular-nums">
+                <span className="text-surface-border-strong">|</span>
+                <span className="inline-flex items-center gap-1 text-content-muted tabular-nums">
                   <Database className="w-3.5 h-3.5" />
                   {health.document_count} docs
                 </span>
@@ -138,13 +151,25 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
+          <ThemeSwitcher
+            surfaceTheme={surfaceTheme}
+            accentColor={accentColor}
+            onSelectSurface={onSelectSurface}
+            onSelectAccent={onSelectAccent}
+          />
+
           <button
             type="button"
-            onClick={onToggleTheme}
-            aria-label="Toggle Light/Dark theme"
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            onClick={onToggleDarkLight}
+            aria-label="Toggle Light/Dark mode"
+            title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            className="p-2 rounded-lg border border-surface-border bg-surface-card text-content-secondary hover:bg-surface-panel transition-colors"
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+            {isDark ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-content-primary" />
+            )}
           </button>
         </div>
       </div>

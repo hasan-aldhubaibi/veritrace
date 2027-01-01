@@ -4,27 +4,57 @@ import { EvaluationLabPage } from './pages/EvaluationLabPage';
 import { RetrievalExplorerPage } from './pages/RetrievalExplorerPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { fetchDocuments, fetchHealth } from './services/apiClient';
+import {
+  STORAGE_KEYS,
+  applyThemeToDocument,
+  getSurfaceThemeMeta,
+  isValidSurfaceTheme,
+  loadInitialAccentColor,
+  loadInitialSurfaceTheme,
+  type AccentColorId,
+  type SurfaceThemeId,
+} from './theme/themes';
 import type { DocumentMetadata, HealthResponse } from './types/api';
 
 export function App(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<NavTab>('workspace');
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const saved = window.localStorage.getItem('veritrace-theme');
-    return saved === 'light' ? 'light' : 'dark';
-  });
+  const [surfaceTheme, setSurfaceTheme] = useState<SurfaceThemeId>(loadInitialSurfaceTheme);
+  const [accentColor, setAccentColor] = useState<AccentColorId>(loadInitialAccentColor);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
+    applyThemeToDocument(surfaceTheme, accentColor);
+    window.localStorage.setItem(STORAGE_KEYS.surfaceTheme, surfaceTheme);
+    window.localStorage.setItem(STORAGE_KEYS.accentColor, accentColor);
+
+    const meta = getSurfaceThemeMeta(surfaceTheme);
+    if (meta.isDark) {
+      window.localStorage.setItem(STORAGE_KEYS.lastDarkTheme, surfaceTheme);
     } else {
-      root.classList.remove('dark');
+      window.localStorage.setItem(STORAGE_KEYS.lastLightTheme, surfaceTheme);
     }
-    window.localStorage.setItem('veritrace-theme', theme);
-  }, [theme]);
+  }, [surfaceTheme, accentColor]);
+
+  const handleToggleDarkLight = useCallback(() => {
+    const currentMeta = getSurfaceThemeMeta(surfaceTheme);
+    if (currentMeta.isDark) {
+      const savedLight = window.localStorage.getItem(STORAGE_KEYS.lastLightTheme);
+      setSurfaceTheme(
+        isValidSurfaceTheme(savedLight) && !getSurfaceThemeMeta(savedLight).isDark
+          ? savedLight
+          : 'crisp-white',
+      );
+    } else {
+      const savedDark = window.localStorage.getItem(STORAGE_KEYS.lastDarkTheme);
+      setSurfaceTheme(
+        isValidSurfaceTheme(savedDark) && getSurfaceThemeMeta(savedDark).isDark
+          ? savedDark
+          : 'pure-black',
+      );
+    }
+  }, [surfaceTheme]);
 
   const refreshSystem = useCallback(async () => {
     try {
@@ -53,12 +83,15 @@ export function App(): React.ReactElement {
   }, [refreshSystem]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-lab-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-surface-canvas text-content-primary transition-colors duration-150">
       <Navbar
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        surfaceTheme={surfaceTheme}
+        accentColor={accentColor}
+        onSelectSurface={setSurfaceTheme}
+        onSelectAccent={setAccentColor}
+        onToggleDarkLight={handleToggleDarkLight}
         health={health}
         healthError={healthError}
       />
@@ -67,7 +100,9 @@ export function App(): React.ReactElement {
         {activeTab === 'workspace' && (
           <WorkspacePage documents={documents} onRefreshDocuments={refreshSystem} />
         )}
-        {activeTab === 'evaluation' && <EvaluationLabPage theme={theme} />}
+        {activeTab === 'evaluation' && (
+          <EvaluationLabPage surfaceTheme={surfaceTheme} accentColor={accentColor} />
+        )}
         {activeTab === 'explorer' && <RetrievalExplorerPage documents={documents} />}
       </div>
     </div>

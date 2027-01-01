@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Filter, Sparkles } from 'lucide-react';
 import type { AblationReport, EvalConfigName, QuestionCategory, QuestionResult } from '../../types/api';
+import { MathMarkdown } from '../common/MathMarkdown';
 
 interface QuestionAuditTableProps {
   report: AblationReport;
@@ -63,11 +64,11 @@ export const QuestionAuditTable: React.FC<QuestionAuditTableProps> = ({ report }
   const configs = report.configs_evaluated;
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 overflow-hidden shadow-sm">
-      <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-2xl border border-surface-border bg-surface-card overflow-hidden shadow-sm">
+      <div className="p-4 border-b border-surface-border flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-blue-500" />
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <Filter className="w-4 h-4 text-accent-text" />
+          <h3 className="text-sm font-semibold text-content-primary">
             Per-Question Audit Inspector ({grouped.length} questions)
           </h3>
         </div>
@@ -80,8 +81,8 @@ export const QuestionAuditTable: React.FC<QuestionAuditTableProps> = ({ report }
               onClick={() => setCatFilter(cat.id)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
                 catFilter === cat.id
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 dark:bg-lab-950 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+                  ? 'bg-accent text-accent-fg'
+                  : 'bg-surface-panel text-content-muted hover:text-content-primary'
               }`}
             >
               {cat.label}
@@ -173,15 +174,15 @@ export const QuestionAuditTable: React.FC<QuestionAuditTableProps> = ({ report }
                   </tr>
 
                   {isOpen && (
-                    <tr className="bg-slate-50/80 dark:bg-lab-950/70">
+                    <tr className="bg-surface-panel/70">
                       <td colSpan={4 + configs.length} className="p-4 space-y-3">
                         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
                           <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
                             Gold-Standard Ground Truth Answer
                           </p>
-                          <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
-                            {row.ground_truth_answer}
-                          </p>
+                          <div className="text-xs text-content-primary leading-relaxed">
+                            <MathMarkdown content={row.ground_truth_answer} />
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -191,21 +192,21 @@ export const QuestionAuditTable: React.FC<QuestionAuditTableProps> = ({ report }
                             return (
                               <div
                                 key={cfg}
-                                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-3 space-y-2"
+                                className="rounded-xl border border-surface-border bg-surface-card p-3 space-y-2"
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-semibold text-xs text-slate-900 dark:text-white">
+                                  <span className="font-semibold text-xs text-content-primary">
                                     {CONFIG_SHORT[cfg]}
                                   </span>
-                                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  <span className="font-mono text-[10px] text-content-muted tabular-nums">
                                     Faith {(res.faithfulness_score * 100).toFixed(0)}% · Halluc{' '}
                                     {(res.hallucination_rate * 100).toFixed(0)}% ·{' '}
                                     {res.latency_s.toFixed(2)}s
                                   </span>
                                 </div>
-                                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap max-h-40 overflow-y-auto">
-                                  {res.generated_answer}
-                                </p>
+                                <div className="text-xs text-content-secondary leading-relaxed max-h-44 overflow-y-auto pr-1">
+                                  <MathMarkdown content={res.generated_answer} />
+                                </div>
                                 {res.accuracy_reasoning && (
                                   <p className="text-[11px] italic text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-1.5">
                                     Judge: {res.accuracy_reasoning}

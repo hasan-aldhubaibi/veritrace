@@ -6,6 +6,7 @@ import type {
   RetrieverCompareEntry,
   RetrieverCompareResponse,
 } from '../../types/api';
+import { MathMarkdown } from '../common/MathMarkdown';
 
 const PRESET_QUERIES = [
   'NF4 double quantization memory savings 65B',
@@ -32,11 +33,11 @@ const ComparisonColumn: React.FC<ColumnProps> = ({
   scoreKey,
   showShift,
 }) => (
-  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-3 shadow-sm">
-    <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+  <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3 shadow-sm">
+    <div className="flex items-start justify-between gap-2 pb-2 border-b border-surface-border">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h3>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">{subtitle}</p>
+        <h3 className="text-sm font-semibold text-content-primary">{title}</h3>
+        <p className="text-[11px] text-content-muted">{subtitle}</p>
       </div>
       {timingMs !== undefined && (
         <span className="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
@@ -62,7 +63,7 @@ const ComparisonColumn: React.FC<ColumnProps> = ({
           return (
             <div
               key={ch.chunk_id}
-              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-lab-950/60 p-3 space-y-1.5"
+              className="rounded-xl border border-surface-border bg-surface-panel/70 p-3 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -128,9 +129,9 @@ const ComparisonColumn: React.FC<ColumnProps> = ({
                 </div>
               )}
 
-              <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 line-clamp-4">
-                {ch.text}
-              </p>
+              <div className="text-[11px] leading-relaxed text-content-secondary max-h-28 overflow-y-auto pr-1">
+                <MathMarkdown content={ch.text} />
+              </div>
             </div>
           );
         })
@@ -164,14 +165,14 @@ export const RetrieverComparisonLab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-3 shadow-sm">
+      <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-500" />
+            <h2 className="text-sm font-bold text-content-primary flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent-text" />
               Side-by-Side Retriever Comparison Lab
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-content-muted">
               Compare Dense Vector (BAAI/bge-base-en-v1.5) vs Sparse Lexical (BM25) vs Hybrid RRF +
               Cross-Encoder Reranking live — zero LLM API quota needed.
             </p>
@@ -215,12 +216,12 @@ export const RetrieverComparisonLab: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Enter a technical query with acronyms, formulas, or constants..."
-            className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-lab-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+            className="flex-1 rounded-xl border border-surface-border-strong bg-surface-panel px-3.5 py-2 text-sm text-content-primary focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent/60"
           />
           <button
             type="submit"
             disabled={loading || !query.trim()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md shadow-blue-600/20"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-fg shadow-md shadow-black/20"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             Compare Retrievers
@@ -234,7 +235,7 @@ export const RetrieverComparisonLab: React.FC = () => {
               key={p}
               type="button"
               onClick={() => void handleCompare(p)}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-lab-950 text-slate-700 dark:text-slate-300 hover:border-blue-500/50 transition-colors"
+              className="px-2.5 py-1 rounded-lg border border-surface-border bg-surface-panel text-content-secondary hover:border-accent/60 transition-colors"
             >
               {p}
             </button>
@@ -249,7 +250,7 @@ export const RetrieverComparisonLab: React.FC = () => {
           <ComparisonColumn
             title="Dense Vector Only"
             subtitle="BAAI/bge-base-en-v1.5 Cosine Similarity"
-            badgeColor="bg-blue-600 text-white"
+            badgeColor="bg-accent text-accent-fg"
             timingMs={result.timings_ms.dense_ms}
             entries={result.dense_only}
             scoreKey="dense"

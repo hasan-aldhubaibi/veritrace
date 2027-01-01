@@ -90,15 +90,15 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({ documents, onR
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-3.5 shadow-sm">
+    <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3.5 shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <BookMarked className="w-4 h-4 text-blue-500" />
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <BookMarked className="w-4 h-4 text-accent-text" />
+          <h2 className="text-sm font-semibold text-content-primary">
             Knowledge Base
           </h2>
         </div>
-        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+        <span className="text-[11px] font-mono text-content-muted tabular-nums">
           {documents.length} docs · {totalSemanticChunks} chunks
         </span>
       </div>
@@ -108,7 +108,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({ documents, onR
         type="button"
         onClick={handleLoadCorpus}
         disabled={loadingCorpus}
-        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-60 text-white shadow-md shadow-blue-600/20 transition-all"
+        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-accent to-accent-secondary hover:opacity-95 disabled:opacity-60 text-accent-fg shadow-md shadow-black/20 transition-all"
       >
         {loadingCorpus ? (
           <>
@@ -138,8 +138,8 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({ documents, onR
         onClick={() => fileInputRef.current?.click()}
         className={`cursor-pointer rounded-xl border-2 border-dashed p-3 text-center transition-colors ${
           dragOver
-            ? 'border-blue-500 bg-blue-500/10'
-            : 'border-slate-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500/70 bg-slate-50/70 dark:bg-lab-950/60'
+            ? 'border-accent bg-accent/10'
+            : 'border-surface-border-strong hover:border-accent/60 bg-surface-panel/70'
         }`}
       >
         <input
@@ -151,7 +151,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({ documents, onR
           onChange={(e) => void handleFiles(e.target.files)}
         />
         {uploading ? (
-          <div className="flex items-center justify-center gap-2 text-xs text-blue-500 py-1">
+          <div className="flex items-center justify-center gap-2 text-xs text-accent-text py-1">
             <Loader2 className="w-4 h-4 animate-spin" />
             Chunking &amp; Embedding...
           </div>
@@ -195,10 +195,10 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({ documents, onR
           documents.map((doc) => (
             <div
               key={doc.doc_id}
-              className="group flex items-start justify-between gap-2 p-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-lab-950/60 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+              className="group flex items-start justify-between gap-2 p-2 rounded-xl border border-surface-border bg-surface-panel/70 hover:border-surface-border-strong transition-colors"
             >
               <div className="flex items-start gap-2 min-w-0">
-                <FileText className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
+                <FileText className="w-4 h-4 text-accent-text mt-0.5 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate" title={doc.filename}>
                     {doc.filename}

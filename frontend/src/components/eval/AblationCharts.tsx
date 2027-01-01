@@ -13,26 +13,43 @@ import {
   YAxis,
   ZAxis,
 } from 'recharts';
+import {
+  getAccentColorMeta,
+  getSurfaceThemeMeta,
+  type AccentColorId,
+  type SurfaceThemeId,
+} from '../../theme/themes';
 import type { AblationReport } from '../../types/api';
 
 interface AblationChartsProps {
   report: AblationReport;
-  theme: 'dark' | 'light';
+  surfaceTheme: SurfaceThemeId;
+  accentColor: AccentColorId;
 }
 
 const pct = (v: number | null | undefined): number =>
   v === null || v === undefined ? 0 : Number((v * 100).toFixed(1));
 
-export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme }) => {
-  const isDark = theme === 'dark';
-  const gridStroke = isDark ? '#1E293B' : '#E2E8F0';
-  const tickColor = isDark ? '#94A3B8' : '#475569';
+export const AblationCharts: React.FC<AblationChartsProps> = ({
+  report,
+  surfaceTheme,
+  accentColor,
+}) => {
+  const surfaceMeta = getSurfaceThemeMeta(surfaceTheme);
+  const accentMeta = getAccentColorMeta(accentColor);
+  const primaryBarHex = surfaceMeta.isDark ? accentMeta.darkHex : accentMeta.lightHex;
+  const secondaryBarHex = surfaceMeta.isDark
+    ? accentMeta.secondaryDarkHex
+    : accentMeta.secondaryLightHex;
+
+  const gridStroke = surfaceMeta.borderHex;
+  const tickColor = surfaceMeta.mutedHex;
   const tooltipStyle: React.CSSProperties = {
-    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-    borderColor: isDark ? '#334155' : '#CBD5E1',
+    backgroundColor: surfaceMeta.panelHex,
+    borderColor: surfaceMeta.borderHex,
     borderRadius: '12px',
     fontSize: '12px',
-    color: isDark ? '#F1F5F9' : '#0F172A',
+    color: surfaceMeta.textHex,
   };
 
   const mainData = report.summaries.map((s) => ({
@@ -62,18 +79,18 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
     faithfulness: pct(s.faithfulness_score),
   }));
 
-  const hallColors = ['#E11D48', '#F97316', '#F59E0B', '#6366F1', '#10B981'];
-  const scatterColors = ['#64748B', '#F59E0B', '#3B82F6', '#8B5CF6', '#10B981'];
+  const hallColors = ['#E11D48', '#F97316', '#F59E0B', secondaryBarHex, '#10B981'];
+  const scatterColors = ['#71717A', '#F59E0B', primaryBarHex, secondaryBarHex, '#10B981'];
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
       {/* Chart 1: Accuracy, Faithfulness & Abstention */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 shadow-sm space-y-2">
+      <div className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm space-y-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-semibold text-content-primary">
             1. Answer Accuracy, Faithfulness &amp; Unanswerable Abstention (%)
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-content-muted">
             Step-by-step lift across all 5 ablated configurations
           </p>
         </div>
@@ -84,8 +101,13 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
               <XAxis dataKey="name" tick={{ fill: tickColor, fontSize: 11 }} />
               <YAxis domain={[0, 100]} tick={{ fill: tickColor, fontSize: 11 }} unit="%" />
               <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => `${v}%`} />
-              <Legend wrapperStyle={{ fontSize: '11px' }} />
-              <Bar dataKey="accuracy" name="Answer Accuracy" fill="#2563EB" radius={[4, 4, 0, 0]} />
+              <Legend wrapperStyle={{ fontSize: '11px', color: tickColor }} />
+              <Bar
+                dataKey="accuracy"
+                name="Answer Accuracy"
+                fill={primaryBarHex}
+                radius={[4, 4, 0, 0]}
+              />
               <Bar dataKey="faithfulness" name="Faithfulness" fill="#0D9488" radius={[4, 4, 0, 0]} />
               <Bar
                 dataKey="abstention"
@@ -99,12 +121,12 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
       </div>
 
       {/* Chart 2: Hallucination Rate Drop */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 shadow-sm space-y-2">
+      <div className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm space-y-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-semibold text-content-primary">
             2. Hallucination Rate Reduction (%) — Lower is Better
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-content-muted">
             Percentage of unsupported or fabricated claims across the benchmark
           </p>
         </div>
@@ -126,12 +148,12 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
       </div>
 
       {/* Chart 3: Retrieval Metrics */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 shadow-sm space-y-2">
+      <div className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm space-y-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-semibold text-content-primary">
             3. Retrieval Quality Ablation (Recall@5, Precision@5, MRR, NDCG@5)
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-content-muted">
             Fixed-Dense vs Semantic Hybrid RRF + Cross-Encoder vs Multi-Hop CRAG
           </p>
         </div>
@@ -142,9 +164,14 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
               <XAxis dataKey="name" tick={{ fill: tickColor, fontSize: 11 }} />
               <YAxis domain={[0, 100]} tick={{ fill: tickColor, fontSize: 11 }} unit="%" />
               <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => `${v}%`} />
-              <Legend wrapperStyle={{ fontSize: '11px' }} />
-              <Bar dataKey="recall5" name="Recall@5" fill="#2563EB" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="precision5" name="Precision@5" fill="#6366F1" radius={[4, 4, 0, 0]} />
+              <Legend wrapperStyle={{ fontSize: '11px', color: tickColor }} />
+              <Bar dataKey="recall5" name="Recall@5" fill={primaryBarHex} radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="precision5"
+                name="Precision@5"
+                fill={secondaryBarHex}
+                radius={[4, 4, 0, 0]}
+              />
               <Bar dataKey="mrr" name="MRR" fill="#0D9488" radius={[4, 4, 0, 0]} />
               <Bar dataKey="ndcg5" name="NDCG@5" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -153,12 +180,12 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
       </div>
 
       {/* Chart 4: Accuracy vs Latency Scatter */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 shadow-sm space-y-2">
+      <div className="rounded-2xl border border-surface-border bg-surface-card p-4 shadow-sm space-y-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-semibold text-content-primary">
             4. Answer Accuracy (%) vs. Mean Latency (s) Trade-Off
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-content-muted">
             Bubble size reflects average token consumption per query
           </p>
         </div>
@@ -183,7 +210,7 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({ report, theme })
               />
               <ZAxis type="number" dataKey="tokens" range={[100, 420]} name="Mean Tokens" />
               <Tooltip
-                cursor={{ strokeDasharray: '3 3' }}
+                cursor={{ strokeDasharray: '3 3', stroke: gridStroke }}
                 contentStyle={tooltipStyle}
                 content={({ active, payload }) => {
                   if (!active || !payload || payload.length === 0) return null;

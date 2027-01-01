@@ -2,9 +2,345 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+   SURFACE THEMES (RGB triplets so Tailwind /opacity modifiers work natively)
+   ============================================================================ */
+
+/* 1. Pure Black (OLED #000000 — DEFAULT) */
+:root,
+[data-theme="pure-black"] {
+  --bg-canvas: 0 0 0;          /* #000000 */
+  --bg-card: 9 9 11;           /* #09090b */
+  --bg-panel: 17 17 19;        /* #111113 */
+  --bg-elevated: 24 24 27;     /* #18181b */
+  --border-subtle: 34 34 38;   /* #222226 */
+  --border-strong: 54 54 61;   /* #36363d */
+  --text-primary: 244 244 245; /* #f4f4f5 */
+  --text-secondary: 212 212 216;
+  --text-muted: 161 161 170;   /* #a1a1aa */
+
+  --lab-950: 0 0 0;
+  --lab-900: 9 9 11;
+  --lab-850: 17 17 19;
+  --lab-800: 34 34 38;
+
+  /* Pure neutral Zinc scale — zero navy/blue tint */
+  --slate-50: 250 250 250;
+  --slate-100: 244 244 245;
+  --slate-200: 228 228 231;
+  --slate-300: 212 212 216;
+  --slate-400: 161 161 170;
+  --slate-500: 113 113 122;
+  --slate-600: 82 82 91;
+  --slate-700: 54 54 61;
+  --slate-800: 34 34 38;
+  --slate-900: 17 17 19;
+  --slate-950: 0 0 0;
+}
+
+/* 2. Carbon Graphite */
+[data-theme="carbon-graphite"] {
+  --bg-canvas: 12 12 14;       /* #0c0c0e */
+  --bg-card: 20 20 23;         /* #141417 */
+  --bg-panel: 27 27 32;        /* #1b1b20 */
+  --bg-elevated: 35 35 42;     /* #23232a */
+  --border-subtle: 42 42 50;   /* #2a2a32 */
+  --border-strong: 63 63 74;   /* #3f3f4a */
+  --text-primary: 244 244 246;
+  --text-secondary: 212 212 218;
+  --text-muted: 161 161 172;
+
+  --lab-950: 12 12 14;
+  --lab-900: 20 20 23;
+  --lab-850: 27 27 32;
+  --lab-800: 42 42 50;
+
+  --slate-50: 250 250 251;
+  --slate-100: 244 244 246;
+  --slate-200: 228 228 232;
+  --slate-300: 212 212 218;
+  --slate-400: 161 161 172;
+  --slate-500: 113 113 125;
+  --slate-600: 82 82 94;
+  --slate-700: 63 63 74;
+  --slate-800: 42 42 50;
+  --slate-900: 27 27 32;
+  --slate-950: 12 12 14;
+}
+
+/* 3. Midnight Navy (Original dark lab look) */
+[data-theme="midnight-navy"] {
+  --bg-canvas: 9 13 22;        /* #090d16 */
+  --bg-card: 15 22 36;         /* #0f1624 */
+  --bg-panel: 20 29 47;        /* #141d2f */
+  --bg-elevated: 30 41 59;     /* #1e293b */
+  --border-subtle: 30 41 59;   /* #1e293b */
+  --border-strong: 51 65 85;   /* #334155 */
+  --text-primary: 241 245 249;
+  --text-secondary: 203 213 225;
+  --text-muted: 148 163 184;
+
+  --lab-950: 9 13 22;
+  --lab-900: 15 22 36;
+  --lab-850: 20 29 47;
+  --lab-800: 30 41 59;
+
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+}
+
+/* 4. Forest Onyx */
+[data-theme="forest-onyx"] {
+  --bg-canvas: 5 10 8;         /* #050a08 */
+  --bg-card: 11 18 15;         /* #0b120f */
+  --bg-panel: 17 27 22;        /* #111b16 */
+  --bg-elevated: 24 38 31;     /* #18261f */
+  --border-subtle: 31 49 41;   /* #1f3129 */
+  --border-strong: 48 75 63;   /* #304b3f */
+  --text-primary: 238 245 241;
+  --text-secondary: 201 220 211;
+  --text-muted: 150 176 164;
+
+  --lab-950: 5 10 8;
+  --lab-900: 11 18 15;
+  --lab-850: 17 27 22;
+  --lab-800: 31 49 41;
+
+  --slate-50: 244 249 246;
+  --slate-100: 233 242 238;
+  --slate-200: 209 226 218;
+  --slate-300: 176 204 191;
+  --slate-400: 142 172 158;
+  --slate-500: 100 130 116;
+  --slate-600: 69 96 84;
+  --slate-700: 48 75 63;
+  --slate-800: 31 49 41;
+  --slate-900: 17 27 22;
+  --slate-950: 5 10 8;
+}
+
+/* 5. Crimson Noir */
+[data-theme="crimson-noir"] {
+  --bg-canvas: 10 6 7;         /* #0a0607 */
+  --bg-card: 18 11 13;         /* #120b0d */
+  --bg-panel: 26 17 20;        /* #1a1114 */
+  --bg-elevated: 37 24 28;     /* #25181c */
+  --border-subtle: 47 30 35;   /* #2f1e23 */
+  --border-strong: 71 46 54;   /* #472e36 */
+  --text-primary: 247 239 241;
+  --text-secondary: 221 203 208;
+  --text-muted: 180 155 162;
+
+  --lab-950: 10 6 7;
+  --lab-900: 18 11 13;
+  --lab-850: 26 17 20;
+  --lab-800: 47 30 35;
+
+  --slate-50: 251 246 247;
+  --slate-100: 244 235 238;
+  --slate-200: 226 211 215;
+  --slate-300: 204 182 188;
+  --slate-400: 174 148 156;
+  --slate-500: 132 106 114;
+  --slate-600: 96 72 80;
+  --slate-700: 71 46 54;
+  --slate-800: 47 30 35;
+  --slate-900: 26 17 20;
+  --slate-950: 10 6 7;
+}
+
+/* 6. Crisp White (Light) */
+[data-theme="crisp-white"] {
+  --bg-canvas: 248 250 252;    /* #f8fafc */
+  --bg-card: 255 255 255;      /* #ffffff */
+  --bg-panel: 241 245 249;     /* #f1f5f9 */
+  --bg-elevated: 255 255 255;  /* #ffffff */
+  --border-subtle: 226 232 240;/* #e2e8f0 */
+  --border-strong: 203 213 225;/* #cbd5e1 */
+  --text-primary: 15 23 42;    /* #0f172a */
+  --text-secondary: 51 65 85;
+  --text-muted: 71 85 105;     /* #475569 */
+
+  --lab-950: 248 250 252;
+  --lab-900: 255 255 255;
+  --lab-850: 241 245 249;
+  --lab-800: 226 232 240;
+
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+}
+
+/* 7. Warm Paper (Light) */
+[data-theme="warm-paper"] {
+  --bg-canvas: 250 248 245;    /* #faf8f5 */
+  --bg-card: 255 253 249;      /* #fffdf9 */
+  --bg-panel: 243 239 232;     /* #f3efe8 */
+  --bg-elevated: 255 253 249;  /* #fffdf9 */
+  --border-subtle: 227 220 208;/* #e3dcd0 */
+  --border-strong: 204 194 178;/* #ccc2b2 */
+  --text-primary: 28 25 23;    /* #1c1917 */
+  --text-secondary: 68 64 60;
+  --text-muted: 87 83 78;      /* #57534e */
+
+  --lab-950: 250 248 245;
+  --lab-900: 255 253 249;
+  --lab-850: 243 239 232;
+  --lab-800: 227 220 208;
+
+  /* Warm Stone scale */
+  --slate-50: 250 248 245;
+  --slate-100: 243 239 232;
+  --slate-200: 227 220 208;
+  --slate-300: 204 194 178;
+  --slate-400: 168 162 158;
+  --slate-500: 120 113 108;
+  --slate-600: 87 83 78;
+  --slate-700: 68 64 60;
+  --slate-800: 41 37 36;
+  --slate-900: 28 25 23;
+  --slate-950: 12 10 9;
+}
+
+[data-theme="warm-paper"] .bg-white {
+  background-color: rgb(var(--bg-card));
+}
+
+/* ============================================================================
+   ACCENT COLOR TOKENS (Adaptive for dark & light surfaces)
+   ============================================================================ */
+
+/* Electric Blue (DEFAULT) */
+:root,
+[data-accent="electric-blue"] {
+  --accent: 37 99 235;
+  --accent-hover: 59 130 246;
+  --accent-secondary: 99 102 241;
+  --accent-fg: 255 255 255;
+  --accent-text: 96 165 250;
+}
+html:not(.dark)[data-accent="electric-blue"] {
+  --accent-text: 37 99 235;
+}
+
+/* Emerald Green */
+[data-accent="emerald-green"] {
+  --accent: 16 185 129;
+  --accent-hover: 52 211 153;
+  --accent-secondary: 20 184 166;
+  --accent-fg: 4 19 14;
+  --accent-text: 52 211 153;
+}
+html:not(.dark)[data-accent="emerald-green"] {
+  --accent: 5 150 105;
+  --accent-hover: 16 185 129;
+  --accent-fg: 255 255 255;
+  --accent-text: 4 120 87;
+}
+
+/* Violet Purple */
+[data-accent="violet-purple"] {
+  --accent: 139 92 246;
+  --accent-hover: 167 139 250;
+  --accent-secondary: 168 85 247;
+  --accent-fg: 255 255 255;
+  --accent-text: 167 139 250;
+}
+html:not(.dark)[data-accent="violet-purple"] {
+  --accent: 124 58 237;
+  --accent-hover: 139 92 246;
+  --accent-text: 109 40 217;
+}
+
+/* Crimson Red */
+[data-accent="crimson-red"] {
+  --accent: 225 29 72;
+  --accent-hover: 244 63 94;
+  --accent-secondary: 236 72 153;
+  --accent-fg: 255 255 255;
+  --accent-text: 251 113 133;
+}
+html:not(.dark)[data-accent="crimson-red"] {
+  --accent-text: 190 18 60;
+}
+
+/* Amber Gold */
+[data-accent="amber-gold"] {
+  --accent: 245 158 11;
+  --accent-hover: 251 191 36;
+  --accent-secondary: 249 115 22;
+  --accent-fg: 20 12 2;
+  --accent-text: 251 191 36;
+}
+html:not(.dark)[data-accent="amber-gold"] {
+  --accent: 217 119 6;
+  --accent-hover: 245 158 11;
+  --accent-fg: 255 255 255;
+  --accent-text: 180 83 9;
+}
+
+/* Cyan Teal */
+[data-accent="cyan-teal"] {
+  --accent: 6 182 212;
+  --accent-hover: 34 211 238;
+  --accent-secondary: 14 165 233;
+  --accent-fg: 4 18 22;
+  --accent-text: 34 211 238;
+}
+html:not(.dark)[data-accent="cyan-teal"] {
+  --accent: 8 145 178;
+  --accent-hover: 6 182 212;
+  --accent-fg: 255 255 255;
+  --accent-text: 14 116 144;
+}
+
+/* Monochrome White/Silver (dark) <-> Deep Charcoal (light) */
+[data-accent="monochrome"] {
+  --accent: 228 228 231;
+  --accent-hover: 250 250 250;
+  --accent-secondary: 161 161 170;
+  --accent-fg: 9 9 11;
+  --accent-text: 244 244 245;
+}
+html:not(.dark)[data-accent="monochrome"] {
+  --accent: 24 24 27;
+  --accent-hover: 39 39 42;
+  --accent-secondary: 82 82 91;
+  --accent-fg: 255 255 255;
+  --accent-text: 24 24 27;
+}
+
 @layer base {
   html {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: rgb(var(--bg-canvas));
+    color: rgb(var(--text-primary));
+  }
+
+  body {
+    background-color: rgb(var(--bg-canvas));
+    color: rgb(var(--text-primary));
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent) / 0.28);
   }
 
   ::-webkit-scrollbar {
@@ -17,15 +353,153 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.35);
+    background: rgb(var(--border-strong) / 0.7);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.55);
+    background: rgb(var(--text-muted) / 0.65);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   MARKDOWN, KATEX MATH & QUOTE HIGHLIGHTING
+   ============================================================================ */
+
+.katex {
+  font-size: 1.03em;
+  color: inherit;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+  margin: 0.55rem 0;
+}
+
+.math-markdown {
+  line-height: 1.6;
+  color: inherit;
+  word-break: break-word;
+}
+
+.math-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.math-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+.math-markdown p {
+  margin: 0.45rem 0;
+}
+
+.math-markdown h1,
+.math-markdown h2,
+.math-markdown h3,
+.math-markdown h4 {
+  font-weight: 600;
+  margin: 0.65rem 0 0.3rem;
+  color: rgb(var(--text-primary));
+}
+
+.math-markdown ul,
+.math-markdown ol {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+}
+
+.math-markdown ul {
+  list-style-type: disc;
+}
+
+.math-markdown ol {
+  list-style-type: decimal;
+}
+
+.math-markdown li {
+  margin: 0.15rem 0;
+}
+
+.math-markdown strong {
+  font-weight: 600;
+  color: rgb(var(--text-primary));
+}
+
+.math-markdown code:not(.language-math) {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.3rem;
+  background-color: rgb(var(--bg-panel));
+  border: 1px solid rgb(var(--border-subtle));
+}
+
+.math-markdown pre {
+  margin: 0.5rem 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  overflow-x: auto;
+  background-color: rgb(var(--bg-panel));
+  border: 1px solid rgb(var(--border-subtle));
+}
+
+.math-markdown pre code {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 0.82em;
+}
+
+.math-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.55rem 0;
+  font-size: 0.85em;
+  display: block;
+  overflow-x: auto;
+}
+
+.math-markdown th,
+.math-markdown td {
+  border: 1px solid rgb(var(--border-subtle));
+  padding: 0.35rem 0.55rem;
+  text-align: left;
+}
+
+.math-markdown th {
+  background-color: rgb(var(--bg-panel));
+  font-weight: 600;
+}
+
+.math-markdown blockquote {
+  border-left: 3px solid rgb(var(--accent));
+  padding-left: 0.75rem;
+  margin: 0.45rem 0;
+  color: rgb(var(--text-muted));
+}
+
+.math-markdown-inline p {
+  display: inline;
+  margin: 0;
+}
+
+.veritrace-quote-mark {
+  background-color: rgba(16, 185, 129, 0.28);
+  color: inherit;
+  border-radius: 0.25rem;
+  padding: 0.04rem 0.18rem;
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55);
+  font-weight: 500;
+}
+
+html:not(.dark) .veritrace-quote-mark {
+  background-color: rgba(16, 185, 129, 0.22);
+  color: #064e3b;
 }

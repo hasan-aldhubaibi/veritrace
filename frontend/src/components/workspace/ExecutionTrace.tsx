@@ -49,16 +49,16 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
   if (stages.length === 0 && !isStreaming) return null;
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-3 shadow-sm">
+    <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3 shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <GitBranch className="w-4 h-4 text-blue-500" />
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <GitBranch className="w-4 h-4 text-accent-text" />
+          <h3 className="text-sm font-semibold text-content-primary">
             Live Agentic Execution Trace
           </h3>
         </div>
         {isStreaming && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-mono text-blue-600 dark:text-blue-400">
+          <span className="inline-flex items-center gap-1.5 text-xs font-mono text-accent-text">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             Streaming SSE...
           </span>
@@ -100,18 +100,18 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
           return (
             <div
               key={`${item.stage}-${idx}`}
-              className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-lab-950/60 overflow-hidden"
+              className="rounded-xl border border-surface-border bg-surface-panel/70 overflow-hidden"
             >
               <button
                 type="button"
                 onClick={() =>
                   hasDetails ? setExpandedStage(isExpanded ? null : item.stage) : undefined
                 }
-                className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/40 transition-colors"
+                className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-surface-elevated/80 transition-colors"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {item.status === 'running' && (
-                    <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />
+                    <Loader2 className="w-4 h-4 text-accent-text animate-spin shrink-0" />
                   )}
                   {item.status === 'completed' && (
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -165,7 +165,7 @@ export const ExecutionTrace: React.FC<ExecutionTraceProps> = ({
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-semibold text-slate-500">Route:</span>
-                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-accent/10 text-accent-text">
                           {String(item.payload.query_type)}
                         </span>
                       </div>

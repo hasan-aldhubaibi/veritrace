@@ -6,9 +6,11 @@ import { KpiSummaryCards } from '../components/eval/KpiSummaryCards';
 import { QuestionAuditTable } from '../components/eval/QuestionAuditTable';
 import { fetchEvalDataset, fetchLatestEval, streamAblationRun } from '../services/apiClient';
 import type { AblationReport, DatasetInfoResponse, EvalConfigName } from '../types/api';
+import type { AccentColorId, SurfaceThemeId } from '../theme/themes';
 
 interface EvaluationLabPageProps {
-  theme: 'dark' | 'light';
+  surfaceTheme: SurfaceThemeId;
+  accentColor: AccentColorId;
 }
 
 const ALL_CONFIGS: EvalConfigName[] = [
@@ -19,7 +21,10 @@ const ALL_CONFIGS: EvalConfigName[] = [
   'veritrace_full',
 ];
 
-export const EvaluationLabPage: React.FC<EvaluationLabPageProps> = ({ theme }) => {
+export const EvaluationLabPage: React.FC<EvaluationLabPageProps> = ({
+  surfaceTheme,
+  accentColor,
+}) => {
   const [selectedConfigs, setSelectedConfigs] = useState<EvalConfigName[]>([...ALL_CONFIGS]);
   const [maxQuestions, setMaxQuestions] = useState<number>(10);
   const [useCache, setUseCache] = useState<boolean>(true);
@@ -156,12 +161,16 @@ export const EvaluationLabPage: React.FC<EvaluationLabPageProps> = ({ theme }) =
       {report ? (
         <>
           <KpiSummaryCards report={report} />
-          <AblationCharts report={report} theme={theme} />
+          <AblationCharts
+            report={report}
+            surfaceTheme={surfaceTheme}
+            accentColor={accentColor}
+          />
           <QuestionAuditTable report={report} />
         </>
       ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50 dark:bg-lab-900/40 p-10 text-center space-y-3">
-          <BarChart3 className="w-8 h-8 mx-auto text-blue-500 opacity-60" />
+        <div className="rounded-2xl border border-dashed border-surface-border-strong bg-surface-card/50 p-10 text-center space-y-3">
+          <BarChart3 className="w-8 h-8 mx-auto text-accent-text opacity-70" />
           <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             No Completed Ablation Run Cached Yet
           </h2>

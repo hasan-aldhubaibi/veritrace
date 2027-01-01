@@ -160,15 +160,15 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
 
       {/* Center Column: Query Input, Live Trace, Verified Answer, Self-Correction Diff */}
       <main className="lg:col-span-5 xl:col-span-5 space-y-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-3 shadow-sm">
+        <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3 shadow-sm">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-500" />
-              <h1 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <Sparkles className="w-4 h-4 text-accent-text" />
+              <h1 className="text-sm font-semibold text-content-primary">
                 Glass-Box Query Console
               </h1>
             </div>
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] font-mono text-content-muted">
               {config.mode === 'plain_llm'
                 ? 'Plain LLM Baseline'
                 : `${config.chunking_strategy} · ${config.use_bm25 ? 'RRF' : 'Dense'}${config.use_reranker ? ' + Rerank' : ''}${config.use_crag ? ' + CRAG' : ''}${config.use_self_correction ? ' + Self-Correct' : ''}`}
@@ -193,7 +193,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                 }
               }}
               placeholder="Ask a single-hop, numerical, multi-hop, or unanswerable test question..."
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-lab-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-none"
+              className="w-full rounded-xl border border-surface-border-strong bg-surface-panel px-3.5 py-2.5 text-sm text-content-primary placeholder:text-content-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent/60 resize-none"
             />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -212,7 +212,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
                 <button
                   type="submit"
                   disabled={!query.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md shadow-blue-600/20 transition-all"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-fg shadow-md shadow-black/20 transition-all"
                 >
                   <CornerDownLeft className="w-3.5 h-3.5" />
                   Run Verified Query
@@ -272,7 +272,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
         )}
 
         {!response && !isStreaming && !errorMsg && (
-          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+          <div className="rounded-2xl border border-dashed border-surface-border-strong bg-surface-card/40 p-8 text-center text-xs text-content-muted space-y-2">
             <Loader2 className="w-6 h-6 mx-auto opacity-30" />
             <p className="font-medium text-slate-700 dark:text-slate-300">
               Ready for Glass-Box Execution

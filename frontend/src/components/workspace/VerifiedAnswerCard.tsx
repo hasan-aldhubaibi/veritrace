@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { QueryResponse, VerifiedClaim } from '../../types/api';
+import { MathMarkdown } from '../common/MathMarkdown';
 
 interface VerifiedAnswerCardProps {
   response: QueryResponse;
@@ -34,9 +33,9 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
   const hallPct = audit ? `${(audit.hallucination_rate * 100).toFixed(1)}%` : 'N/A';
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 shadow-sm overflow-hidden">
+    <div className="rounded-2xl border border-surface-border bg-surface-card shadow-sm overflow-hidden">
       {/* Top KPI Telemetry Header */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-lab-950/70 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-3 border-b border-surface-border bg-surface-panel/80 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {response.is_abstention ? (
             <ShieldOff className="w-5 h-5 text-amber-500" />
@@ -45,7 +44,7 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
           ) : audit ? (
             <ShieldAlert className="w-5 h-5 text-rose-500" />
           ) : (
-            <FileCheck2 className="w-5 h-5 text-blue-500" />
+            <FileCheck2 className="w-5 h-5 text-accent-text" />
           )}
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -122,29 +121,29 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
           </div>
         )}
 
-        {/* Formatted Final Answer (Always Visible cleanly) */}
-        <div className="prose prose-sm dark:prose-invert max-w-none leading-relaxed text-slate-800 dark:text-slate-100">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{response.final_answer}</ReactMarkdown>
+        {/* Formatted Final Answer (with KaTeX LaTeX Math Rendering) */}
+        <div className="text-sm leading-relaxed text-content-primary">
+          <MathMarkdown content={response.final_answer} />
         </div>
 
         {/* Atomic Claim Verification Inspector */}
         {hasClaims && audit && (
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="pt-4 border-t border-surface-border space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-blue-500" />
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <Eye className="w-4 h-4 text-accent-text" />
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-content-muted">
                   Atomic Claim Verification Matrix ({audit.claims.length} Claims)
                 </h4>
               </div>
-              <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-lab-950 border border-slate-200 dark:border-slate-800 text-[11px]">
+              <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border text-[11px]">
                 <button
                   type="button"
                   onClick={() => setViewMode('claims')}
                   className={`px-2 py-0.5 rounded font-medium ${
                     viewMode === 'claims'
-                      ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
-                      : 'text-slate-500'
+                      ? 'bg-surface-card text-accent-text shadow-sm'
+                      : 'text-content-muted'
                   }`}
                 >
                   Interactive Claims
@@ -154,8 +153,8 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
                   onClick={() => setViewMode('markdown')}
                   className={`px-2 py-0.5 rounded font-medium ${
                     viewMode === 'markdown'
-                      ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
-                      : 'text-slate-500'
+                      ? 'bg-surface-card text-accent-text shadow-sm'
+                      : 'text-content-muted'
                   }`}
                 >
                   Summary Counts
@@ -207,13 +206,13 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-2 min-w-0">
                           <VerdictIcon className="w-4 h-4 mt-0.5 shrink-0 opacity-90" />
-                          <p className="text-xs font-medium text-slate-800 dark:text-slate-100 leading-relaxed">
-                            {claim.claim_text}
-                          </p>
+                          <div className="text-xs font-medium text-content-primary leading-relaxed">
+                            <MathMarkdown content={claim.claim_text} inline />
+                          </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {claim.supporting_chunk_index !== null && (
-                            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-accent/15 text-accent-text">
                               Chunk [{claim.supporting_chunk_index}]
                             </span>
                           )}

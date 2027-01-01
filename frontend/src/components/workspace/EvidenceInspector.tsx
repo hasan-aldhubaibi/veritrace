@@ -1,33 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { FileSearch, Quote, Sparkles } from 'lucide-react';
 import type { RetrievedChunk, VerifiedClaim } from '../../types/api';
+import { MathMarkdown } from '../common/MathMarkdown';
 
 interface EvidenceInspectorProps {
   chunks: RetrievedChunk[];
   selectedClaim: VerifiedClaim | null;
-}
-
-function renderHighlightedText(text: string, quote: string | null | undefined): React.ReactNode {
-  if (!quote || quote.trim().length < 4) {
-    return text;
-  }
-  const needle = quote.trim();
-  const idx = text.toLowerCase().indexOf(needle.toLowerCase());
-  if (idx === -1) {
-    return text;
-  }
-  const before = text.slice(0, idx);
-  const match = text.slice(idx, idx + needle.length);
-  const after = text.slice(idx + needle.length);
-  return (
-    <>
-      {before}
-      <mark className="px-1 py-0.5 rounded bg-emerald-400/35 dark:bg-emerald-400/30 text-slate-950 dark:text-emerald-100 ring-1 ring-emerald-500/60 font-medium">
-        {match}
-      </mark>
-      {after}
-    </>
-  );
 }
 
 interface ScoreMiniBarProps {
@@ -85,15 +63,15 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({ chunks, se
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-lab-900 p-4 space-y-3 shadow-sm">
+    <div className="rounded-2xl border border-surface-border bg-surface-card p-4 space-y-3 shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <FileSearch className="w-4 h-4 text-teal-500" />
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <FileSearch className="w-4 h-4 text-accent-text" />
+          <h2 className="text-sm font-semibold text-content-primary">
             Evidence Inspector
           </h2>
         </div>
-        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+        <span className="text-[11px] font-mono text-content-muted">
           Top-{chunks.length} Chunks
         </span>
       </div>
@@ -141,15 +119,15 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({ chunks, se
                 }}
                 className={`rounded-xl border p-3 space-y-2.5 transition-all ${
                   isHighlighted
-                    ? 'border-emerald-500 ring-2 ring-emerald-500/40 bg-emerald-500/5 dark:bg-emerald-950/20 shadow-md'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-lab-950/60'
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/40 bg-emerald-500/5 shadow-md'
+                    : 'border-surface-border bg-surface-panel/70'
                 }`}
               >
                 {/* Header row */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white">
+                      <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-accent text-accent-fg">
                         [{oneBased}]
                       </span>
                       <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
@@ -182,7 +160,7 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({ chunks, se
                     label="Dense Cosine"
                     value={chunk.dense_score}
                     maxVal={1}
-                    colorClass="bg-blue-500"
+                    colorClass="bg-accent"
                     digits={3}
                   />
                   <ScoreMiniBar
@@ -214,9 +192,9 @@ export const EvidenceInspector: React.FC<EvidenceInspectorProps> = ({ chunks, se
                   </p>
                 )}
 
-                {/* Verbatim Chunk Passage */}
-                <div className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 bg-white dark:bg-lab-900 rounded-lg p-2.5 border border-slate-200/70 dark:border-slate-800 max-h-48 overflow-y-auto whitespace-pre-wrap">
-                  {renderHighlightedText(chunk.text, quoteToHighlight)}
+                {/* Verbatim Chunk Passage with KaTeX Math & Quote Highlighting */}
+                <div className="text-xs leading-relaxed text-content-secondary bg-surface-card rounded-lg p-2.5 border border-surface-border max-h-56 overflow-y-auto">
+                  <MathMarkdown content={chunk.text} highlightQuote={quoteToHighlight} />
                 </div>
               </div>
             );
