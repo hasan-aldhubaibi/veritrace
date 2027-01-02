@@ -3,350 +3,293 @@
 @tailwind utilities;
 
 /* ============================================================================
-   SMOOTH, LOW-GLARE MATTE SURFACE THEMES (Linear / Raycast / Vercel inspired)
+   GOOGLE GEMINI-STYLE BORDERLESS MATTE THEMES (ZERO WHITE WIREFRAMES)
    ============================================================================ */
 
-/* 1. Soft Obsidian (DEFAULT — velvety matte near-black, zero glare) */
+/* 1. Gemini Matte (DEFAULT — #131314 / #1E1F20 / #282A2C) */
 :root,
-[data-theme="soft-obsidian"] {
+[data-theme="gemini-matte"] {
   color-scheme: dark;
-  --bg-canvas: 11 12 15;          /* #0B0C0F */
-  --bg-card: 18 20 26;            /* #12141A */
-  --bg-panel: 24 27 35;           /* #181B23 */
-  --bg-elevated: 30 34 45;        /* #1E222D */
-  --bg-input: 22 25 34;           /* #161922 */
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.14);
-  --text-primary: 228 230 235;    /* #E4E6EB */
-  --text-secondary: 192 197 209;  /* #C0C5D1 */
-  --text-muted: 142 149 165;      /* #8E95A5 */
-  --input-text: 229 231 235;      /* #E5E7EB */
-  --input-placeholder: 107 114 128;/* #6B7280 */
-  --toggle-off-track: #272B36;
-  --toggle-off-thumb: #9CA3AF;
+  --bg-canvas: #131314;
+  --bg-surface: #1e1f20;
+  --bg-elevated: #282a2c;
+  --bg-input: #282a2c;
+  --bg-popover: #282a2c;
+  --border-hairline: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(255, 255, 255, 0.12);
+  --text-primary: #e3e3e3;
+  --text-secondary: #9aa0a6;
 
-  --lab-950: 11 12 15;
-  --lab-900: 18 20 26;
-  --lab-850: 24 27 35;
-  --lab-800: 35 39 50;
+  --bg-canvas-rgb: 19 19 20;
+  --bg-surface-rgb: 30 31 32;
+  --bg-elevated-rgb: 40 42 44;
+  --bg-input-rgb: 40 42 44;
+  --bg-popover-rgb: 40 42 44;
+  --text-primary-rgb: 227 227 227;
+  --text-secondary-rgb: 154 160 166;
+  --input-placeholder-rgb: 128 134 139;
+  --toggle-off-track: #35373a;
+  --toggle-off-thumb: #bdc1c6;
 
-  /* Muted neutral scale for smooth dark harmony (never harsh #FFFFFF borders) */
-  --slate-50: 24 27 35;
-  --slate-100: 30 34 44;
-  --slate-200: 42 47 60;
-  --slate-300: 56 62 78;
-  --slate-400: 142 149 165;
-  --slate-500: 118 126 144;
-  --slate-600: 100 108 126;
-  --slate-700: 58 64 80;
-  --slate-800: 36 40 52;
-  --slate-900: 22 25 34;
-  --slate-950: 11 12 15;
+  /* Muted neutral scale fallback so zero legacy slate-* utility renders bright white */
+  --slate-50: 40 42 44;
+  --slate-100: 44 46 49;
+  --slate-200: 53 55 58;
+  --slate-300: 68 71 75;
+  --slate-400: 154 160 166;
+  --slate-500: 128 134 139;
+  --slate-600: 110 116 122;
+  --slate-700: 68 71 75;
+  --slate-800: 44 46 49;
+  --slate-900: 30 31 32;
+  --slate-950: 19 19 20;
 }
 
-/* 2. Warm Charcoal (Relaxing warm dark gray for night reading) */
+/* 2. Warm Charcoal */
 [data-theme="warm-charcoal"] {
   color-scheme: dark;
-  --bg-canvas: 18 17 16;          /* #121110 */
-  --bg-card: 26 25 23;            /* #1A1917 */
-  --bg-panel: 34 32 29;           /* #22201D */
-  --bg-elevated: 42 39 35;        /* #2A2723 */
-  --bg-input: 29 27 25;           /* #1D1B19 */
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.14);
-  --text-primary: 231 228 223;    /* #E7E4DF */
-  --text-secondary: 201 196 189;
-  --text-muted: 154 148 140;      /* #9A948C */
-  --input-text: 231 228 223;
-  --input-placeholder: 120 115 108;
-  --toggle-off-track: #2E2B27;
-  --toggle-off-thumb: #A8A29E;
+  --bg-canvas: #151413;
+  --bg-surface: #1f1e1c;
+  --bg-elevated: #2a2826;
+  --bg-input: #2a2826;
+  --bg-popover: #2a2826;
+  --border-hairline: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(255, 255, 255, 0.12);
+  --text-primary: #e7e4df;
+  --text-secondary: #a09a92;
 
-  --lab-950: 18 17 16;
-  --lab-900: 26 25 23;
-  --lab-850: 34 32 29;
-  --lab-800: 46 43 39;
+  --bg-canvas-rgb: 21 20 19;
+  --bg-surface-rgb: 31 30 28;
+  --bg-elevated-rgb: 42 40 38;
+  --bg-input-rgb: 42 40 38;
+  --bg-popover-rgb: 42 40 38;
+  --text-primary-rgb: 231 228 223;
+  --text-secondary-rgb: 160 154 146;
+  --input-placeholder-rgb: 128 122 114;
+  --toggle-off-track: #383532;
+  --toggle-off-thumb: #bdb7ae;
 
-  --slate-50: 34 32 29;
-  --slate-100: 42 39 35;
-  --slate-200: 54 50 45;
-  --slate-300: 70 65 59;
-  --slate-400: 154 148 140;
-  --slate-500: 130 124 116;
-  --slate-600: 108 102 95;
-  --slate-700: 68 63 57;
-  --slate-800: 44 41 37;
-  --slate-900: 29 27 25;
-  --slate-950: 18 17 16;
+  --slate-50: 42 40 38;
+  --slate-100: 48 45 42;
+  --slate-200: 58 55 51;
+  --slate-300: 74 70 65;
+  --slate-400: 160 154 146;
+  --slate-500: 132 126 118;
+  --slate-600: 110 105 98;
+  --slate-700: 74 70 65;
+  --slate-800: 48 45 42;
+  --slate-900: 31 30 28;
+  --slate-950: 21 20 19;
 }
 
-/* 3. Deep Graphite (Cool neutral dark studio) */
-[data-theme="deep-graphite"] {
+/* 3. Soft Obsidian */
+[data-theme="soft-obsidian"] {
   color-scheme: dark;
-  --bg-canvas: 17 19 24;          /* #111318 */
-  --bg-card: 24 28 36;            /* #181C24 */
-  --bg-panel: 31 36 47;           /* #1F242F */
-  --bg-elevated: 38 45 58;        /* #262D3A */
-  --bg-input: 26 30 40;           /* #1A1E28 */
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.14);
-  --text-primary: 228 231 238;    /* #E4E7EE */
-  --text-secondary: 194 200 214;
-  --text-muted: 144 152 170;      /* #9098AA */
-  --input-text: 228 231 238;
-  --input-placeholder: 110 118 136;
-  --toggle-off-track: #2A303E;
-  --toggle-off-thumb: #9CA3AF;
+  --bg-canvas: #0e0f12;
+  --bg-surface: #16181d;
+  --bg-elevated: #20232b;
+  --bg-input: #20232b;
+  --bg-popover: #20232b;
+  --border-hairline: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(255, 255, 255, 0.12);
+  --text-primary: #e4e6eb;
+  --text-secondary: #939aa9;
 
-  --lab-950: 17 19 24;
-  --lab-900: 24 28 36;
-  --lab-850: 31 36 47;
-  --lab-800: 42 48 62;
+  --bg-canvas-rgb: 14 15 18;
+  --bg-surface-rgb: 22 24 29;
+  --bg-elevated-rgb: 32 35 43;
+  --bg-input-rgb: 32 35 43;
+  --bg-popover-rgb: 32 35 43;
+  --text-primary-rgb: 228 230 235;
+  --text-secondary-rgb: 147 154 169;
+  --input-placeholder-rgb: 115 122 136;
+  --toggle-off-track: #2b2f3a;
+  --toggle-off-thumb: #9ca3af;
 
-  --slate-50: 31 36 47;
-  --slate-100: 38 45 58;
-  --slate-200: 50 58 74;
-  --slate-300: 66 76 96;
-  --slate-400: 144 152 170;
-  --slate-500: 120 128 148;
-  --slate-600: 100 108 128;
-  --slate-700: 62 70 88;
-  --slate-800: 40 46 58;
-  --slate-900: 24 28 36;
-  --slate-950: 17 19 24;
+  --slate-50: 32 35 43;
+  --slate-100: 38 42 52;
+  --slate-200: 49 54 66;
+  --slate-300: 66 72 88;
+  --slate-400: 147 154 169;
+  --slate-500: 120 128 144;
+  --slate-600: 100 108 126;
+  --slate-700: 62 68 84;
+  --slate-800: 38 42 52;
+  --slate-900: 22 24 29;
+  --slate-950: 14 15 18;
 }
 
-/* 4. Midnight Forest (Ultra-subtle deep charcoal-emerald) */
-[data-theme="midnight-forest"] {
-  color-scheme: dark;
-  --bg-canvas: 11 16 14;          /* #0B100E */
-  --bg-card: 17 25 22;            /* #111916 */
-  --bg-panel: 23 34 30;           /* #17221E */
-  --bg-elevated: 29 43 38;        /* #1D2B26 */
-  --bg-input: 19 28 25;           /* #131C19 */
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.14);
-  --text-primary: 226 236 231;    /* #E2ECE7 */
-  --text-secondary: 186 206 197;
-  --text-muted: 140 163 153;      /* #8CA399 */
-  --input-text: 226 236 231;
-  --input-placeholder: 108 128 119;
-  --toggle-off-track: #22302B;
-  --toggle-off-thumb: #98AEA5;
-
-  --lab-950: 11 16 14;
-  --lab-900: 17 25 22;
-  --lab-850: 23 34 30;
-  --lab-800: 33 48 42;
-
-  --slate-50: 23 34 30;
-  --slate-100: 29 43 38;
-  --slate-200: 39 56 50;
-  --slate-300: 52 74 66;
-  --slate-400: 140 163 153;
-  --slate-500: 114 136 126;
-  --slate-600: 94 116 106;
-  --slate-700: 48 68 61;
-  --slate-800: 31 45 40;
-  --slate-900: 17 25 22;
-  --slate-950: 11 16 14;
-}
-
-/* 5. Nordic Light (Soft cool off-white) */
-[data-theme="nordic-light"] {
+/* 4. Crisp Light */
+[data-theme="crisp-light"] {
   color-scheme: light;
-  --bg-canvas: 246 247 249;       /* #F6F7F9 */
-  --bg-card: 255 255 255;         /* #FFFFFF */
-  --bg-panel: 238 240 244;        /* #EEF0F4 */
-  --bg-elevated: 255 255 255;     /* #FFFFFF */
-  --bg-input: 255 255 255;        /* #FFFFFF */
-  --border-default: #E2E5EC;
-  --border-hover: #CBD0DC;
-  --text-primary: 24 24 27;       /* #18181B */
-  --text-secondary: 63 63 70;     /* #3F3F46 */
-  --text-muted: 82 82 91;         /* #52525B */
-  --input-text: 24 24 27;
-  --input-placeholder: 142 149 165;
-  --toggle-off-track: #D4D8E2;
-  --toggle-off-thumb: #FFFFFF;
+  --bg-canvas: #f8f9fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f3f4;
+  --bg-input: #f1f3f4;
+  --bg-popover: #ffffff;
+  --border-hairline: rgba(0, 0, 0, 0.08);
+  --border-hover: rgba(0, 0, 0, 0.16);
+  --text-primary: #1f1f1f;
+  --text-secondary: #5f6368;
 
-  --lab-950: 246 247 249;
-  --lab-900: 255 255 255;
-  --lab-850: 238 240 244;
-  --lab-800: 226 229 236;
+  --bg-canvas-rgb: 248 249 250;
+  --bg-surface-rgb: 255 255 255;
+  --bg-elevated-rgb: 241 243 244;
+  --bg-input-rgb: 241 243 244;
+  --bg-popover-rgb: 255 255 255;
+  --text-primary-rgb: 31 31 31;
+  --text-secondary-rgb: 95 99 104;
+  --input-placeholder-rgb: 128 134 139;
+  --toggle-off-track: #dadce0;
+  --toggle-off-thumb: #ffffff;
 
-  --slate-50: 246 247 249;
-  --slate-100: 238 240 244;
-  --slate-200: 226 229 236;
-  --slate-300: 203 208 220;
-  --slate-400: 148 156 172;
-  --slate-500: 100 108 124;
-  --slate-600: 76 82 96;
-  --slate-700: 52 56 68;
-  --slate-800: 32 34 42;
-  --slate-900: 24 24 27;
-  --slate-950: 15 16 20;
-}
-
-/* 6. Warm Paper (Eye-friendly cream light mode) */
-[data-theme="warm-paper"] {
-  color-scheme: light;
-  --bg-canvas: 248 245 240;       /* #F8F5F0 */
-  --bg-card: 255 253 249;         /* #FFFDF9 */
-  --bg-panel: 239 234 225;        /* #EFEAE1 */
-  --bg-elevated: 255 253 249;     /* #FFFDF9 */
-  --bg-input: 255 253 249;        /* #FFFDF9 */
-  --border-default: #E2DDD3;
-  --border-hover: #CFC8BA;
-  --text-primary: 31 29 26;       /* #1F1D1A */
-  --text-secondary: 72 67 60;
-  --text-muted: 102 95 86;        /* #665F56 */
-  --input-text: 31 29 26;
-  --input-placeholder: 150 142 132;
-  --toggle-off-track: #D6CFC2;
-  --toggle-off-thumb: #FFFFFF;
-
-  --lab-950: 248 245 240;
-  --lab-900: 255 253 249;
-  --lab-850: 239 234 225;
-  --lab-800: 226 221 211;
-
-  --slate-50: 248 245 240;
-  --slate-100: 239 234 225;
-  --slate-200: 226 221 211;
-  --slate-300: 207 200 186;
-  --slate-400: 158 150 140;
-  --slate-500: 112 104 94;
-  --slate-600: 84 78 70;
-  --slate-700: 62 58 52;
-  --slate-800: 42 39 34;
-  --slate-900: 31 29 26;
-  --slate-950: 18 16 14;
+  --slate-50: 248 249 250;
+  --slate-100: 241 243 244;
+  --slate-200: 226 229 233;
+  --slate-300: 204 208 214;
+  --slate-400: 154 160 166;
+  --slate-500: 95 99 104;
+  --slate-600: 76 80 85;
+  --slate-700: 54 57 61;
+  --slate-800: 36 38 41;
+  --slate-900: 24 25 27;
+  --slate-950: 15 16 18;
 }
 
 /* ============================================================================
-   MUTED MODERN ACCENT SWATCHES (Independent of surface theme)
+   5 CLEAN ACCENT SWATCHES (Readable on both Dark & Light surfaces)
    ============================================================================ */
 
-/* Soft Indigo (DEFAULT — #6366F1) */
+/* Google Blue (DEFAULT — #8AB4F8 dark / #1A73E8 light) */
 :root,
+[data-accent="google-blue"] {
+  --accent: #8ab4f8;
+  --accent-rgb: 138 180 248;
+  --accent-hover-rgb: 174 203 250;
+  --accent-secondary-rgb: 102 157 246;
+  --accent-fg-rgb: 19 19 20;
+  --accent-text-rgb: 138 180 248;
+}
+html:not(.dark)[data-accent="google-blue"] {
+  --accent: #1a73e8;
+  --accent-rgb: 26 115 232;
+  --accent-hover-rgb: 23 78 166;
+  --accent-secondary-rgb: 25 103 210;
+  --accent-fg-rgb: 255 255 255;
+  --accent-text-rgb: 26 115 232;
+}
+
+/* Soft Indigo */
 [data-accent="soft-indigo"] {
-  --accent: 99 102 241;
-  --accent-hover: 129 140 248;
-  --accent-secondary: 129 140 248;
-  --accent-fg: 255 255 255;
-  --accent-text: 129 140 248;
+  --accent: #818cf8;
+  --accent-rgb: 129 140 248;
+  --accent-hover-rgb: 165 180 252;
+  --accent-secondary-rgb: 99 102 241;
+  --accent-fg-rgb: 19 19 20;
+  --accent-text-rgb: 165 180 252;
 }
 html:not(.dark)[data-accent="soft-indigo"] {
-  --accent: 79 70 229;
-  --accent-hover: 99 102 241;
-  --accent-text: 79 70 229;
+  --accent: #4f46e5;
+  --accent-rgb: 79 70 229;
+  --accent-hover-rgb: 67 56 202;
+  --accent-secondary-rgb: 67 56 202;
+  --accent-fg-rgb: 255 255 255;
+  --accent-text-rgb: 79 70 229;
 }
 
-/* Sage Emerald (#10B981) */
+/* Sage Emerald */
 [data-accent="sage-emerald"] {
-  --accent: 16 185 129;
-  --accent-hover: 52 211 153;
-  --accent-secondary: 20 184 166;
-  --accent-fg: 255 255 255;
-  --accent-text: 52 211 153;
+  --accent: #34d399;
+  --accent-rgb: 52 211 153;
+  --accent-hover-rgb: 110 231 183;
+  --accent-secondary-rgb: 16 185 129;
+  --accent-fg-rgb: 10 24 18;
+  --accent-text-rgb: 52 211 153;
 }
 html:not(.dark)[data-accent="sage-emerald"] {
-  --accent: 5 150 105;
-  --accent-hover: 16 185 129;
-  --accent-text: 4 120 87;
+  --accent: #059669;
+  --accent-rgb: 5 150 105;
+  --accent-hover-rgb: 4 120 87;
+  --accent-secondary-rgb: 4 120 87;
+  --accent-fg-rgb: 255 255 255;
+  --accent-text-rgb: 4 120 87;
 }
 
-/* Sky Cyan (#0EA5E9) */
-[data-accent="sky-cyan"] {
-  --accent: 14 165 233;
-  --accent-hover: 56 189 248;
-  --accent-secondary: 6 182 212;
-  --accent-fg: 255 255 255;
-  --accent-text: 56 189 248;
-}
-html:not(.dark)[data-accent="sky-cyan"] {
-  --accent: 2 132 199;
-  --accent-hover: 14 165 233;
-  --accent-text: 3 105 161;
-}
-
-/* Warm Amber (#F59E0B) */
+/* Warm Amber */
 [data-accent="warm-amber"] {
-  --accent: 245 158 11;
-  --accent-hover: 251 191 36;
-  --accent-secondary: 249 115 22;
-  --accent-fg: 24 16 4;
-  --accent-text: 251 191 36;
+  --accent: #fbbf24;
+  --accent-rgb: 251 191 36;
+  --accent-hover-rgb: 252 211 77;
+  --accent-secondary-rgb: 245 158 11;
+  --accent-fg-rgb: 24 18 4;
+  --accent-text-rgb: 251 191 36;
 }
 html:not(.dark)[data-accent="warm-amber"] {
-  --accent: 217 119 6;
-  --accent-hover: 245 158 11;
-  --accent-fg: 255 255 255;
-  --accent-text: 180 83 9;
+  --accent: #d97706;
+  --accent-rgb: 217 119 6;
+  --accent-hover-rgb: 180 83 9;
+  --accent-secondary-rgb: 180 83 9;
+  --accent-fg-rgb: 255 255 255;
+  --accent-text-rgb: 180 83 9;
 }
 
-/* Muted Rose (#F43F5E) */
-[data-accent="muted-rose"] {
-  --accent: 244 63 94;
-  --accent-hover: 251 113 133;
-  --accent-secondary: 236 72 153;
-  --accent-fg: 255 255 255;
-  --accent-text: 251 113 133;
+/* Soft Rose */
+[data-accent="soft-rose"] {
+  --accent: #fb7185;
+  --accent-rgb: 251 113 133;
+  --accent-hover-rgb: 253 164 175;
+  --accent-secondary-rgb: 244 63 94;
+  --accent-fg-rgb: 28 10 14;
+  --accent-text-rgb: 251 113 133;
 }
-html:not(.dark)[data-accent="muted-rose"] {
-  --accent: 225 29 72;
-  --accent-hover: 244 63 94;
-  --accent-text: 190 18 60;
+html:not(.dark)[data-accent="soft-rose"] {
+  --accent: #e11d48;
+  --accent-rgb: 225 29 72;
+  --accent-hover-rgb: 190 18 60;
+  --accent-secondary-rgb: 190 18 60;
+  --accent-fg-rgb: 255 255 255;
+  --accent-text-rgb: 190 18 60;
 }
 
-/* Soft Violet (#8B5CF6) */
-[data-accent="soft-violet"] {
-  --accent: 139 92 246;
-  --accent-hover: 167 139 250;
-  --accent-secondary: 168 85 247;
-  --accent-fg: 255 255 255;
-  --accent-text: 167 139 250;
-}
-html:not(.dark)[data-accent="soft-violet"] {
-  --accent: 124 58 237;
-  --accent-hover: 139 92 246;
-  --accent-text: 109 40 217;
-}
+/* ============================================================================
+   BASE STYLES & GUARANTEED SOLID POPOVERS
+   ============================================================================ */
 
 @layer base {
-  html {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    background-color: rgb(var(--bg-canvas));
-    color: rgb(var(--text-primary));
-  }
-
+  html,
   body {
-    background-color: rgb(var(--bg-canvas));
-    color: rgb(var(--text-primary));
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Prevent white browser-default inputs/textareas/selects on dark themes */
+  /* Guarantee soft hairline border default instead of browser/Tailwind bright gray */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border-hairline);
+  }
+
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   textarea,
   select {
-    background-color: rgb(var(--bg-input));
-    color: rgb(var(--input-text));
-    border-color: var(--border-default);
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+    border-color: var(--border-hairline);
   }
 
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"])::placeholder,
   textarea::placeholder {
-    color: rgb(var(--input-placeholder));
+    color: rgb(var(--input-placeholder-rgb));
   }
 
   option {
-    background-color: rgb(var(--bg-card));
-    color: rgb(var(--text-primary));
+    background-color: var(--bg-popover);
+    color: var(--text-primary);
   }
 
   ::selection {
-    background-color: rgb(var(--accent) / 0.28);
+    background-color: rgb(var(--accent-rgb) / 0.28);
   }
 
   ::-webkit-scrollbar {
@@ -359,24 +302,44 @@ html:not(.dark)[data-accent="soft-violet"] {
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(142, 149, 165, 0.28);
+    background: rgba(154, 160, 166, 0.24);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(142, 149, 165, 0.45);
+    background: rgba(154, 160, 166, 0.42);
   }
 }
 
-/* Clearly visible pill toggle switches across all dark & light themes */
+/* 100% solid opaque popovers, menus, dropdowns, and tooltips (NEVER transparent) */
+.vt-popover {
+  background-color: var(--bg-popover) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 60 !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--border-hairline);
+}
+
+html:not(.dark) .vt-popover {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+/* Borderless tonal cards (soft elevation with zero harsh wireframe edge) */
+.vt-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
 .vt-toggle-track {
   background-color: var(--toggle-off-track);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-hairline);
 }
 
 .vt-toggle-track[aria-checked="true"] {
-  background-color: rgb(var(--accent));
-  border-color: rgb(var(--accent));
+  background-color: var(--accent);
+  border-color: var(--accent);
 }
 
 .vt-toggle-thumb {
@@ -384,7 +347,7 @@ html:not(.dark)[data-accent="soft-violet"] {
 }
 
 .vt-toggle-track[aria-checked="true"] .vt-toggle-thumb {
-  background-color: #ffffff;
+  background-color: rgb(var(--accent-fg-rgb));
 }
 
 .tabular-nums {
@@ -408,7 +371,7 @@ html:not(.dark)[data-accent="soft-violet"] {
 }
 
 .math-markdown {
-  line-height: 1.6;
+  line-height: 1.65;
   color: inherit;
   word-break: break-word;
 }
@@ -430,13 +393,13 @@ html:not(.dark)[data-accent="soft-violet"] {
 .math-markdown h3,
 .math-markdown h4 {
   font-weight: 600;
-  margin: 0.65rem 0 0.3rem;
-  color: rgb(var(--text-primary));
+  margin: 0.7rem 0 0.3rem;
+  color: var(--text-primary);
 }
 
 .math-markdown ul,
 .math-markdown ol {
-  margin: 0.35rem 0;
+  margin: 0.4rem 0;
   padding-left: 1.25rem;
 }
 
@@ -449,35 +412,32 @@ html:not(.dark)[data-accent="soft-violet"] {
 }
 
 .math-markdown li {
-  margin: 0.15rem 0;
+  margin: 0.22rem 0;
 }
 
 .math-markdown strong {
   font-weight: 600;
-  color: rgb(var(--text-primary));
+  color: var(--text-primary);
 }
 
 .math-markdown code:not(.language-math) {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.86em;
-  padding: 0.1rem 0.3rem;
-  border-radius: 0.3rem;
-  background-color: rgb(var(--bg-panel));
-  border: 1px solid var(--border-default);
+  font-size: 0.85em;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.375rem;
+  background-color: var(--bg-elevated);
 }
 
 .math-markdown pre {
   margin: 0.5rem 0;
-  padding: 0.65rem 0.8rem;
-  border-radius: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
   overflow-x: auto;
-  background-color: rgb(var(--bg-panel));
-  border: 1px solid var(--border-default);
+  background-color: var(--bg-elevated);
 }
 
 .math-markdown pre code {
   padding: 0;
-  border: none;
   background: transparent;
   font-size: 0.82em;
 }
@@ -493,21 +453,21 @@ html:not(.dark)[data-accent="soft-violet"] {
 
 .math-markdown th,
 .math-markdown td {
-  border: 1px solid var(--border-default);
-  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border-hairline);
+  padding: 0.4rem 0.6rem;
   text-align: left;
 }
 
 .math-markdown th {
-  background-color: rgb(var(--bg-panel));
+  background-color: var(--bg-elevated);
   font-weight: 600;
 }
 
 .math-markdown blockquote {
-  border-left: 3px solid rgb(var(--accent));
+  border-left: 3px solid var(--accent);
   padding-left: 0.75rem;
   margin: 0.45rem 0;
-  color: rgb(var(--text-muted));
+  color: var(--text-secondary);
 }
 
 .math-markdown-inline p {
@@ -516,15 +476,15 @@ html:not(.dark)[data-accent="soft-violet"] {
 }
 
 .veritrace-quote-mark {
-  background-color: rgba(16, 185, 129, 0.28);
+  background-color: rgba(52, 211, 153, 0.24);
   color: inherit;
   border-radius: 0.25rem;
   padding: 0.04rem 0.18rem;
-  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.5);
   font-weight: 500;
 }
 
 html:not(.dark) .veritrace-quote-mark {
-  background-color: rgba(16, 185, 129, 0.22);
+  background-color: rgba(16, 185, 129, 0.2);
   color: #064e3b;
 }

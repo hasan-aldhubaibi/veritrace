@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.schemas.documents import CragGradeLabel, RetrievedChunk
 
 EmbeddingSource = Literal["base", "finetuned"]
-AuditorMode = Literal["gemini_llm", "local_nli", "dual_consensus"]
+AuditorMode = Literal["selective_uncertainty", "dual_consensus", "local_nli", "gemini_llm"]
 GroundingMode = Literal["strict", "hybrid_assistant"]
 
 
@@ -26,7 +26,7 @@ class PipelineConfig(BaseModel):
     mode: Literal["plain_llm", "rag"] = "rag"
     chunking_strategy: Literal["semantic", "fixed"] = "semantic"
     embedding_source: EmbeddingSource = "base"
-    auditor_mode: AuditorMode = "dual_consensus"
+    auditor_mode: AuditorMode = "selective_uncertainty"
     grounding_mode: GroundingMode = "strict"
     use_bm25: bool = True
     use_reranker: bool = True
@@ -96,6 +96,13 @@ class VerifiedClaim(BaseModel):
     local_nli_verdict: Literal["SUPPORTED", "PARTIALLY_SUPPORTED", "UNSUPPORTED"] | None = None
     local_nli_confidence: float | None = None
     verifiers_agree: bool | None = None
+    # v2.5 MC Dropout epistemic uncertainty & selective escalation telemetry
+    epistemic_uncertainty: float | None = None
+    predictive_entropy: float | None = None
+    escalated_to_gemini: bool | None = None
+    verified_by: Literal[
+        "local_deberta", "gemini_escalated", "dual_consensus", "gemini_llm", "local_nli"
+    ] | None = None
 
 
 class AuditReport(BaseModel):
@@ -112,6 +119,11 @@ class AuditReport(BaseModel):
     cohens_kappa: float | None = None
     agreement_rate: float | None = None
     local_nli_latency_ms: float | None = None
+    local_verified_count: int = 0
+    escalated_count: int = 0
+    api_calls_saved_pct: float | None = None
+    mean_epistemic_uncertainty: float | None = None
+    calibration_temperature: float | None = None
 
 
 class TokenUsage(BaseModel):

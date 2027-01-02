@@ -85,7 +85,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         <div
           role="dialog"
           aria-label="Theme and Accent Selector"
-          className="absolute right-0 mt-2 w-80 rounded-2xl border border-surface-border-strong bg-surface-card shadow-2xl shadow-black/50 p-3.5 z-50 space-y-3.5"
+          className="vt-popover absolute right-0 mt-2 w-80 rounded-2xl p-3.5 space-y-3.5"
         >
           {/* Dark Surface Themes */}
           <div className="space-y-2">
@@ -155,7 +155,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                     className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all ${
                       selected
                         ? 'border-accent/60 bg-accent/10'
-                        : 'border-surface-border bg-surface-panel/50 hover:bg-surface-panel'
+                        : 'border-transparent bg-surface-panel/70 hover:bg-surface-panel'
                     }`}
                   >
                     <span

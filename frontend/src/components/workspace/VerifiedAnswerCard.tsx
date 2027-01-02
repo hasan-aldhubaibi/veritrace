@@ -73,7 +73,11 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
             <p className="text-[11px] text-content-muted">
               {hasClaims
                 ? 'Click or hover any claim to highlight its verbatim quote in Evidence Inspector.'
-                : `Model: ${response.model_used} · Embeddings: ${response.config.embedding_source}`}
+                : `Model: ${response.model_used} · Embeddings: ${
+                    response.config?.embedding_source === 'finetuned'
+                      ? 'Fine-Tuned BGE-base'
+                      : 'Base BGE-base'
+                  }`}
             </p>
           </div>
         </div>
@@ -104,6 +108,22 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
               >
                 Halluc {hallPct}
               </span>
+              {audit.api_calls_saved_pct !== null && audit.api_calls_saved_pct !== undefined && audit.api_calls_saved_pct > 0 && (
+                <span
+                  title={`Verified locally via calibrated DeBERTa-v3 MC Dropout: ${audit.local_verified_count ?? 0} local / ${audit.escalated_count ?? 0} escalated`}
+                  className="px-2 py-1 rounded-lg bg-teal-500/15 text-teal-400 font-semibold"
+                >
+                  API Saved {Math.round(audit.api_calls_saved_pct)}%
+                </span>
+              )}
+              {audit.calibration_temperature !== null && audit.calibration_temperature !== undefined && (
+                <span
+                  title="Post-hoc temperature scaling factor T*"
+                  className="px-2 py-1 rounded-lg bg-surface-card text-content-muted"
+                >
+                  T*={audit.calibration_temperature.toFixed(2)}
+                </span>
+              )}
               {audit.cohens_kappa !== null && audit.cohens_kappa !== undefined && (
                 <span
                   title={`Inter-rater agreement between Gemini & Local NLI: ${Math.round((audit.agreement_rate ?? 0) * 100)}%`}
@@ -273,9 +293,24 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
                         </div>
                       </div>
 
-                      {/* Dual-Verifier Side-by-Side Badges */}
-                      {(claim.gemini_verdict || claim.local_nli_verdict) && (
+                      {/* Dual-Verifier & MC Dropout Epistemic Uncertainty Badges */}
+                      {(claim.gemini_verdict || claim.local_nli_verdict || claim.epistemic_uncertainty !== undefined) && (
                         <div className="flex flex-wrap items-center gap-1.5 mt-2 pl-6 font-mono text-[10px]">
+                          {claim.verified_by === 'local_deberta' && (
+                            <span className="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-400 font-semibold">
+                              Local DeBERTa (0 API)
+                            </span>
+                          )}
+                          {claim.verified_by === 'gemini_escalated' && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-semibold">
+                              Escalated → Gemini
+                            </span>
+                          )}
+                          {claim.epistemic_uncertainty !== null && claim.epistemic_uncertainty !== undefined && (
+                            <span className="px-1.5 py-0.5 rounded bg-surface-panel text-content-muted">
+                              σ = {claim.epistemic_uncertainty.toFixed(3)}
+                            </span>
+                          )}
                           {claim.gemini_verdict && (
                             <span className={`px-1.5 py-0.5 rounded border ${VERDICT_BADGE[claim.gemini_verdict]}`}>
                               Gemini: {shortVerdict(claim.gemini_verdict)} {claim.gemini_confidence !== null && claim.gemini_confidence !== undefined ? `${Math.round(claim.gemini_confidence * 100)}%` : ''}
@@ -283,7 +318,7 @@ export const VerifiedAnswerCard: React.FC<VerifiedAnswerCardProps> = ({
                           )}
                           {claim.local_nli_verdict && (
                             <span className={`px-1.5 py-0.5 rounded border ${VERDICT_BADGE[claim.local_nli_verdict]}`}>
-                              Local NLI: {shortVerdict(claim.local_nli_verdict)} {claim.local_nli_confidence !== null && claim.local_nli_confidence !== undefined ? `${Math.round(claim.local_nli_confidence * 100)}%` : ''}
+                              DeBERTa: {shortVerdict(claim.local_nli_verdict)} {claim.local_nli_confidence !== null && claim.local_nli_confidence !== undefined ? `${Math.round(claim.local_nli_confidence * 100)}%` : ''}
                             </span>
                           )}
                           {claim.verifiers_agree !== null && claim.verifiers_agree !== undefined && (

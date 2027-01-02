@@ -1,37 +1,33 @@
 <!doctype html>
-<html lang="en" class="dark" data-theme="soft-obsidian" data-accent="soft-indigo">
+<html lang="en" class="dark" data-theme="gemini-matte" data-accent="google-blue">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VeriTrace v2.0 — Self-Correcting Agentic RAG &amp; Hallucination Auditor</title>
+    <title>VeriTrace v2.5 — Self-Correcting Agentic RAG &amp; Hallucination Auditor</title>
     <script>
       (function () {
         try {
           var valid = {
-            'soft-obsidian': true,
+            'gemini-matte': true,
             'warm-charcoal': true,
-            'deep-graphite': true,
-            'midnight-forest': true,
-            'nordic-light': true,
-            'warm-paper': true,
+            'soft-obsidian': true,
+            'crisp-light': true,
           };
           var validAccents = {
+            'google-blue': true,
             'soft-indigo': true,
             'sage-emerald': true,
-            'sky-cyan': true,
             'warm-amber': true,
-            'muted-rose': true,
-            'soft-violet': true,
+            'soft-rose': true,
           };
           var savedTheme = localStorage.getItem('veritrace-surface-theme');
           var savedAccent = localStorage.getItem('veritrace-accent');
-          var theme = valid[savedTheme] ? savedTheme : 'soft-obsidian';
-          var accent = validAccents[savedAccent] ? savedAccent : 'soft-indigo';
-          var lightThemes = { 'nordic-light': true, 'warm-paper': true };
+          var theme = valid[savedTheme] ? savedTheme : 'gemini-matte';
+          var accent = validAccents[savedAccent] ? savedAccent : 'google-blue';
           var root = document.documentElement;
           root.dataset.theme = theme;
           root.dataset.accent = accent;
-          if (lightThemes[theme]) {
+          if (theme === 'crisp-light') {
             root.classList.remove('dark');
             root.style.colorScheme = 'light';
           } else {

@@ -45,11 +45,13 @@ export const AblationCharts: React.FC<AblationChartsProps> = ({
   const gridStroke = surfaceMeta.gridHex;
   const tickColor = surfaceMeta.mutedHex;
   const tooltipStyle: React.CSSProperties = {
-    backgroundColor: surfaceMeta.panelHex,
+    backgroundColor: surfaceMeta.popoverHex,
     borderColor: surfaceMeta.tooltipBorderHex,
     borderRadius: '12px',
     fontSize: '12px',
     color: surfaceMeta.textHex,
+    opacity: 1,
+    boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
   };
 
   const mainData = report.summaries.map((s) => ({

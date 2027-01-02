@@ -110,6 +110,10 @@ class QuestionResult(BaseModel):
     retrieved_doc_names: list[str] = Field(default_factory=list)
     cohens_kappa: float | None = None
     verifier_agreement_rate: float | None = None
+    api_calls_saved_pct: float | None = None
+    local_verified_count: int = 0
+    escalated_count: int = 0
+    mean_epistemic_uncertainty: float | None = None
     from_cache: bool = False
 
 
@@ -144,6 +148,8 @@ class ConfigSummary(BaseModel):
     mean_tokens_per_query: float = 0.0
     mean_cohens_kappa: float | None = None
     mean_verifier_agreement: float | None = None
+    mean_api_calls_saved_pct: float | None = None
+    mean_epistemic_uncertainty: float | None = None
     category_accuracy: dict[str, float] = Field(default_factory=dict)
 
 

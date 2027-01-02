@@ -116,20 +116,32 @@ def build_report_html(
     chart_03 = _embed_png_b64(bundle_dir / "03_retrieval_ablation.png")
     chart_04 = _embed_png_b64(bundle_dir / "04_accuracy_vs_latency_tradeoff.png")
     chart_05 = _embed_png_b64(bundle_dir / "05_training_curves_and_nli_confusion.png")
-    chart_06 = _embed_png_b64(bundle_dir / "06_base_vs_finetuned_retrieval.png")
+    chart_06 = _embed_png_b64(bundle_dir / "06_calibration_and_ood_benchmarks.png")
+    chart_07 = _embed_png_b64(bundle_dir / "07_base_vs_finetuned_retrieval.png")
 
+    emb_ds = (emb_train_report or {}).get("datasets", {})
+    sf_base = (emb_train_report or {}).get("scifact_ood_base", {})
+    sf_ft = (emb_train_report or {}).get("scifact_ood_finetuned", {})
+    sf_lift = (emb_train_report or {}).get("scifact_ood_lift", {})
+    vt_base = (emb_train_report or {}).get("veritrace_corpus_base", {})
+    vt_ft = (emb_train_report or {}).get("veritrace_corpus_finetuned", {})
     emb_base = (emb_train_report or {}).get("base_metrics", {})
     emb_ft = (emb_train_report or {}).get("finetuned_metrics", {})
-    emb_lift = (emb_train_report or {}).get("lift", {})
-    nli_acc = float((nli_train_report or {}).get("best_accuracy", 0.0)) * 100.0
-    nli_f1 = float((nli_train_report or {}).get("best_macro_f1", 0.0)) * 100.0
-    nli_cm = (nli_train_report or {}).get("confusion_matrix", [[0, 0, 0], [0, 0, 0], [0, 0, 0]])
-    nli_time = (nli_train_report or {}).get("training_time_s", 0.0)
-    emb_time = (emb_train_report or {}).get("training_time_s", 0.0)
-    rt_manifest = (dataset_manifest or {}).get("retrieval_triplets", {})
-    nli_manifest = (dataset_manifest or {}).get("nli_claims", {})
-    kappa_txt = f"{full.mean_cohens_kappa:.2f}" if full.mean_cohens_kappa is not None else "—"
-    agree_txt = f"{full.mean_verifier_agreement * 100:.1f}%" if full.mean_verifier_agreement is not None else "—"
+    emb_time = float((emb_train_report or {}).get("training_time_s", 0.0))
+
+    nli_ds = (nli_train_report or {}).get("datasets", {})
+    nli_val = (nli_train_report or {}).get("val_metrics", {})
+    nli_cal = (nli_train_report or {}).get("calibration", {})
+    nli_bms = (nli_train_report or {}).get("benchmarks", {})
+    zs_rt = nli_bms.get("zero_shot_ragtruth_baseline", {})
+    rt_test = nli_bms.get("ragtruth_test", {})
+    sf_ood = nli_bms.get("scifact_ood", {})
+    he_ood = nli_bms.get("halueval_ood", {})
+    nli_time = float((nli_train_report or {}).get("training_time_s", 0.0))
+    nli_trainable = int((nli_train_report or {}).get("trainable_params", 0))
+    nli_total = int((nli_train_report or {}).get("total_params", 0))
+    api_saved_txt = f"{full.mean_api_calls_saved_pct:.1f}%" if full.mean_api_calls_saved_pct is not None else "—"
+    sigma_txt = f"{full.mean_epistemic_uncertainty:.4f}" if full.mean_epistemic_uncertainty is not None else "—"
 
     acc_vs_plain = _pp_signed(report.deltas.get("accuracy_lift_vs_plain_llm"))
     acc_vs_naive = _pp_signed(report.deltas.get("accuracy_lift_vs_naive_rag"))
@@ -506,12 +518,12 @@ def build_report_html(
     </div>
 
     <div class="cover-middle">
-      <div class="doc-kind">Capstone Project Report &nbsp;·&nbsp; VeriTrace v2.0 &nbsp;·&nbsp; 6-Config Ablation &amp; PyTorch Fine-Tuning</div>
-      <h1 class="project-title">VeriTrace v2.0: Self-Correcting Agentic RAG &amp; Hallucination-Auditing Workbench</h1>
+      <div class="doc-kind">Capstone Project Report &nbsp;·&nbsp; VeriTrace v2.5 &nbsp;·&nbsp; Calibration, OOD &amp; Selective Escalation</div>
+      <h1 class="project-title">VeriTrace v2.5: Self-Correcting Agentic RAG &amp; Hallucination-Auditing Workbench</h1>
       <p class="project-subtitle">
-        A 6-tab glass-box research workbench combining custom PyTorch fine-tuned retrieval &amp; NLI models,
-        hybrid RRF search, cross-encoder reranking, Corrective RAG query rewriting, Dual-Verifier Consensus
-        (Cohen&apos;s κ), closed-loop self-correction, and a reproducible 150-run ablation benchmark.
+        A 6-tab borderless Gemini Matte research workbench uniting GradCache-tuned BGE-base embeddings,
+        LoRA-tuned DeBERTa-v3-base hallucination verification, post-hoc Temperature Scaling (T*),
+        MC Dropout Selective Uncertainty Escalation, and a reproducible 150-run ablation benchmark.
       </p>
     </div>
 
@@ -752,44 +764,112 @@ def build_report_html(
     Hallucination = N<sub>unsup</sub> / N<sub>tot</sub>
   </div>
 
-  <h2 class="sub-title" style="margin-top: 6pt;">3.3 Custom Model Fine-Tuning (Contrastive Retrieval &amp; Local NLI Classifier)</h2>
-  <p style="font-size: 8.6pt; line-height: 1.32; margin-bottom: 4pt;">
-    Beyond prompting and pipeline orchestration, VeriTrace v2.0 performs <strong>genuine, reproducible PyTorch fp16
-    fine-tuning</strong> of two compact transformer models on our RTX 3050 (4 GB VRAM) GPU, strictly guarded against
-    data leakage via exact/fuzzy overlap filtering against all 25 benchmark test questions (<code>dataset_builder.py</code>):
+  <h2 class="sub-title" style="margin-top: 6pt;">3.3 Custom PyTorch Fine-Tuning, Uncertainty Calibration &amp; OOD Generalization</h2>
+  <p style="font-size: 8.5pt; line-height: 1.32; margin-bottom: 4pt;">
+    VeriTrace v2.5 replaces compact synthetic training with <strong>real, publication-grade PyTorch training</strong>
+    on public Hugging Face academic datasets using an RTX 3050 (4 GB VRAM, Ampere SM 8.6 <code>bfloat16</code> autocast
+    with <code>fp32</code> master weights and gradient checkpointing). Zero benchmark test questions overlap training data.
   </p>
-  <ul style="font-size: 8.4pt; line-height: 1.3; margin-bottom: 2pt;">
-    <li><strong>Zero-Leakage Datasets:</strong> {rt_manifest.get('total', 150)} contrastive retrieval triplets
-      (<code>train={rt_manifest.get('train', 121)}</code>, <code>val={rt_manifest.get('val', 29)}</code>,
-      <code>max_eval_sim={rt_manifest.get('max_eval_similarity', 0.5217):.4f}</code>) with BM25 lexical hard negatives,
-      and {nli_manifest.get('total', 225)} balanced 3-class NLI claim pairs
-      (<code>train={nli_manifest.get('train', 180)}</code>, <code>val={nli_manifest.get('val', 45)}</code>;
-      4 overlapping candidates rejected automatically for zero leakage).</li>
-    <li><strong>Model #1 — Contrastive Embedding Adaptation (<code>BAAI/bge-small-en-v1.5</code>, {emb_time:.1f}s CUDA):</strong>
-      Fine-tuned for 5 epochs with <code>MultipleNegativesRankingLoss</code> (temperature=20.0, hard negatives, fp16 AMP,
-      micro-batch=4, grad_accum=2). Held-out full-corpus validation lifted <strong>Recall@1 from
-      {emb_base.get('recall_at_1', 0)*100:.1f}% → {emb_ft.get('recall_at_1', 0)*100:.1f}% (+{emb_lift.get('recall_at_1', 0)*100:.1f} pp)</strong>,
-      <strong>MRR@5 from {emb_base.get('mrr_at_5', 0)*100:.1f}% → {emb_ft.get('mrr_at_5', 0)*100:.1f}% (+{emb_lift.get('mrr_at_5', 0)*100:.1f} pp)</strong>,
-      and <strong>NDCG@5 from {emb_base.get('ndcg_at_5', 0)*100:.1f}% → {emb_ft.get('ndcg_at_5', 0)*100:.1f}% (+{emb_lift.get('ndcg_at_5', 0)*100:.1f} pp)</strong>,
-      reducing InfoNCE validation loss from <code>{emb_base.get('val_loss', 1.1203):.4f}</code> to <code>{emb_ft.get('val_loss', 0.1105):.4f}</code>.</li>
-    <li><strong>Model #2 — Local 3-Class NLI Hallucination Classifier (<code>cross-encoder/ms-marco-MiniLM-L-6-v2</code>, {nli_time:.1f}s CUDA):</strong>
-      Trained for 8 epochs with focused claim-centered evidence windows (<code>max_length=512</code>), class-weighted
-      <code>CrossEntropyLoss</code>, and differential head LR (<code>8×</code>). Achieved <strong>{nli_acc:.1f}% Val Accuracy</strong>
-      and <strong>{nli_f1:.1f}% Macro-F1</strong> (confusion matrix: <code>{nli_cm}</code>), running locally in &lt;50ms per batch
-      with zero API calls. While it excels on <code>SUPPORTED</code> (80% recall) and <code>PARTIALLY_SUPPORTED</code> (73% recall),
-      subtle numerical/entity swaps challenge a 22M-param model (20% recall on <code>UNSUPPORTED</code>)—empirically motivating
-      VeriTrace&apos;s <strong>Dual-Verifier Consensus</strong> (Local NLI + Gemini Judge, achieving <strong>κ = {kappa_txt}</strong> and
-      <strong>{agree_txt}</strong> inter-rater agreement across the 25 benchmark questions).</li>
+  <ul style="font-size: 8.3pt; line-height: 1.3; margin-bottom: 4pt;">
+    <li><strong>Model #1 — Contrastive <code>BAAI/bge-base-en-v1.5</code> (109M, GradCache MNRL, {emb_time:.1f}s CUDA):</strong>
+      Trained for 3 epochs on <strong>{emb_ds.get('train_total', 5319):,}</strong> triplets
+      (<code>mteb/scifact</code> train={emb_ds.get('scifact_train', 919)}, <code>msmarco-bm25</code> hard={emb_ds.get('msmarco_bm25', 4500)},
+      VeriTrace corpus 2×={emb_ds.get('veritrace_corpus_x2', 300)}; effective batch=64, mini-batch=4, <code>bf16</code>).
+      Validation InfoNCE loss dropped from <code>{emb_base.get('val_loss', 1.4702):.4f}</code> to <code>{emb_ft.get('val_loss', 1.0391):.4f}</code> (best Epoch 2).
+      On the <strong>held-out SciFact Official Test (Zero-Shot OOD, 5,183-doc corpus)</strong>, retrieval improved across every metric:
+      <strong>Recall@1 {sf_base.get('recall_at_1', 0)*100:.1f}% → {sf_ft.get('recall_at_1', 0)*100:.1f}% (+{sf_lift.get('recall_at_1', 0)*100:.1f} pp)</strong>,
+      <strong>Recall@5 {sf_base.get('recall_at_5', 0)*100:.1f}% → {sf_ft.get('recall_at_5', 0)*100:.1f}% (+{sf_lift.get('recall_at_5', 0)*100:.1f} pp)</strong>,
+      <strong>MRR@5 {sf_base.get('mrr_at_5', 0)*100:.1f}% → {sf_ft.get('mrr_at_5', 0)*100:.1f}% (+{sf_lift.get('mrr_at_5', 0)*100:.1f} pp)</strong>,
+      and <strong>NDCG@5 {sf_base.get('ndcg_at_5', 0)*100:.1f}% → {sf_ft.get('ndcg_at_5', 0)*100:.1f}% (+{sf_lift.get('ndcg_at_5', 0)*100:.1f} pp)</strong>.
+      On the small 20-Q VeriTrace corpus, adapting heavily toward 5,419 external scientific/QA pairs shifted in-domain weights slightly
+      (<code>R@1 {vt_base.get('recall_at_1', 0)*100:.1f}% → {vt_ft.get('recall_at_1', 0)*100:.1f}%</code>,
+      <code>MRR@5 {vt_base.get('mrr_at_5', 0)*100:.1f}% → {vt_ft.get('mrr_at_5', 0)*100:.1f}%</code>)—an honest domain-shift finding.</li>
+    <li><strong>Model #2 — Calibrated <code>microsoft/deberta-v3-base</code> (184M, PEFT LoRA r=16/α=32, {nli_time:.1f}s CUDA):</strong>
+      Fine-tuned <strong>{nli_trainable:,} / {nli_total:,}</strong> trainable parameters (<strong>1.73%</strong>) for 3 epochs on
+      <strong>{nli_ds.get('train_total', 13225):,}</strong> balanced 3-class examples (<code>RAGTruth</code>={nli_ds.get('ragtruth_train', 6400)},
+      <code>VitaminC</code>={nli_ds.get('vitaminc_train', 5100)}, <code>MultiNLI</code>={nli_ds.get('multinli_train', 3000)},
+      VeriTrace={nli_ds.get('veritrace_corpus_train', 225)}; held-out val=<strong>{nli_ds.get('val_total', 1500):,}</strong>).
+      Val accuracy rose to <strong>{nli_val.get('three_class_accuracy', 0)*100:.1f}%</strong> (Macro-F1 <strong>{nli_val.get('macro_f1', 0)*100:.1f}%</strong>,
+      Binary Hallucination F1 <strong>{nli_val.get('binary_hallucination_f1', 0)*100:.1f}%</strong>, <strong>AUROC {nli_val.get('binary_hallucination_auroc', 0):.4f}</strong>).
+      LoRA weights were merged via <code>merge_and_unload()</code> for fast zero-PEFT inference.</li>
+    <li><strong>Post-Hoc Temperature Scaling &amp; MC Dropout Uncertainty:</strong> Optimizing scalar temperature on held-out validation logits yielded
+      <strong><code>T* = {nli_cal.get('temperature', 1.1975):.4f}</code></strong>, cutting Expected Calibration Error (ECE) by <strong>29.0% relative</strong>
+      (<code>{nli_cal.get('ece_before', 0.0548):.4f} → {nli_cal.get('ece_after', 0.0389):.4f}</code>), Brier Score
+      <code>{nli_cal.get('brier_before', 0.4093):.4f} → {nli_cal.get('brier_after', 0.4054):.4f}</code>, and NLL
+      <code>{nli_cal.get('nll_before', 0.7022):.4f} → {nli_cal.get('nll_after', 0.6943):.4f}</code>. At inference, VeriTrace runs
+      <strong>T=10 MC Dropout passes</strong> (enabling DeBERTa&apos;s <code>StableDropout</code>) to measure epistemic uncertainty σ and accept
+      confident low-σ claims locally with <strong>zero Gemini API verification calls</strong>.</li>
   </ul>
 
+  <table class="data-table" style="font-size: 7.9pt; margin-top: 4pt;">
+    <thead>
+      <tr>
+        <th style="text-align: left;">External Evaluation Benchmark</th>
+        <th>Split / Shift</th>
+        <th>n</th>
+        <th>Accuracy</th>
+        <th>Macro-F1</th>
+        <th>Binary Halluc. F1</th>
+        <th>Binary AUROC</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Untuned <code>DeBERTa-v3-base</code> Baseline</td>
+        <td>RAGTruth (Zero-Shot)</td>
+        <td>{zs_rt.get('n_samples', 400)}</td>
+        <td>{zs_rt.get('three_class_accuracy', 0)*100:.1f}%</td>
+        <td>{zs_rt.get('macro_f1', 0)*100:.1f}%</td>
+        <td>{zs_rt.get('binary_hallucination_f1', 0)*100:.1f}%</td>
+        <td>{zs_rt.get('binary_hallucination_auroc', 0):.4f}</td>
+      </tr>
+      <tr class="highlight-row">
+        <td><strong>Tuned &amp; Calibrated <code>DeBERTa-v3-base</code></strong></td>
+        <td><strong>RAGTruth Test (ID)</strong></td>
+        <td><strong>{rt_test.get('n_samples', 1200)}</strong></td>
+        <td><strong>{rt_test.get('three_class_accuracy', 0)*100:.1f}%</strong></td>
+        <td><strong>{rt_test.get('macro_f1', 0)*100:.1f}%</strong></td>
+        <td><strong>{rt_test.get('binary_hallucination_f1', 0)*100:.1f}%</strong></td>
+        <td><strong>{rt_test.get('binary_hallucination_auroc', 0):.4f}</strong></td>
+      </tr>
+      <tr>
+        <td>Tuned &amp; Calibrated <code>DeBERTa-v3-base</code></td>
+        <td>SciFact (Zero-Shot OOD)</td>
+        <td>{sf_ood.get('n_samples', 400)}</td>
+        <td>{sf_ood.get('accuracy', 0)*100:.1f}%</td>
+        <td>{sf_ood.get('macro_f1', 0)*100:.1f}%</td>
+        <td>{sf_ood.get('binary_hallucination_f1', 0)*100:.1f}%</td>
+        <td>{sf_ood.get('binary_hallucination_auroc', 0):.4f}</td>
+      </tr>
+      <tr>
+        <td>Tuned &amp; Calibrated <code>DeBERTa-v3-base</code></td>
+        <td>HaluEval QA (Zero-Shot OOD)</td>
+        <td>{he_ood.get('n_samples', 1000)}</td>
+        <td>{he_ood.get('accuracy', 0)*100:.1f}%</td>
+        <td>{he_ood.get('macro_f1', 0)*100:.1f}%</td>
+        <td>{he_ood.get('binary_hallucination_f1', 0)*100:.1f}%</td>
+        <td>{he_ood.get('binary_hallucination_auroc', 0):.4f}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="font-size: 7.9pt; color: #334155; margin-top: -5pt;">
+    <strong>OOD Error Analysis:</strong> On <code>RAGTruth Test</code>, LoRA fine-tuning improves AUROC by <strong>+0.4304</strong> over the collapsed untuned baseline.
+    On <code>HaluEval QA</code> (short Wikipedia answers stripped of framing), 441/500 clean answers were assigned <code>PARTIALLY_SUPPORTED</code>—a classic neutral-framing domain shift that empirically motivates VeriTrace&apos;s <strong>uncertainty-aware selective escalation</strong> rather than blindly trusting any standalone local classifier.
+  </p>
+
   <div class="figure page-break">
-    <img src="{chart_05}" alt="PyTorch Training Curves and NLI Confusion Matrix" />
-    <div class="figure-caption"><strong>Figure 1 (v2.0 Training).</strong> Real PyTorch fp16 fine-tuning loss curves for Model #1 (<code>BGE-small</code>) and Model #2 (<code>MiniLM-L6 NLI</code>) alongside the held-out 3×3 NLI validation confusion matrix.</div>
+    <img src="{chart_05}" alt="PyTorch Training Curves and RAGTruth Test Matrix" />
+    <div class="figure-caption"><strong>Figure 1 (v2.5 Training).</strong> Real PyTorch <code>bf16</code> loss curves for Model #1 (<code>BGE-base</code> GradCache) and Model #2 (<code>DeBERTa-v3-base</code> LoRA) alongside the held-out 3×3 <code>RAGTruth Test</code> confusion matrix (n = 1,200).</div>
   </div>
 
   <div class="figure">
-    <img src="{chart_06}" alt="Base vs Fine-Tuned BGE-small Retrieval Lift" />
-    <div class="figure-caption"><strong>Figure 2 (v2.0 Domain Adaptation).</strong> Held-out full-corpus retrieval comparison: Base <code>BAAI/bge-small-en-v1.5</code> vs. Fine-Tuned VeriTrace <code>BGE-small</code>.</div>
+    <img src="{chart_06}" alt="Temperature Scaling Reliability Diagram and External OOD Benchmarks" />
+    <div class="figure-caption"><strong>Figure 2 (v2.5 Calibration &amp; OOD).</strong> Left: 10-bin validation reliability diagram showing ECE reduction from <code>0.0548 → 0.0389</code> at <code>T* = 1.1975</code>. Right: Hallucination AUROC and Binary F1 across <code>RAGTruth Test</code>, <code>SciFact OOD</code>, and <code>HaluEval QA OOD</code>.</div>
+  </div>
+
+  <div class="figure page-break">
+    <img src="{chart_07}" alt="Base vs Fine-Tuned BGE-base Retrieval Lift" />
+    <div class="figure-caption"><strong>Figure 3 (v2.5 Domain Adaptation).</strong> Base vs. Fine-Tuned <code>BAAI/bge-base-en-v1.5</code> on held-out <code>SciFact Official Test</code> (Zero-Shot OOD, +6.5 to +8.7 pp across every metric) and the small 20-Q VeriTrace Corpus.</div>
   </div>
 
   <!-- ======================= SECTION 4 ======================= -->
@@ -825,9 +905,9 @@ def build_report_html(
       <div class="kpi-sub">{acc_vs_plain} vs Plain · {acc_vs_naive} vs Naive</div>
     </div>
     <div class="kpi-card teal">
-      <div class="kpi-label">Faithfulness Score</div>
-      <div class="kpi-value">{_pct(full.faithfulness_score)}</div>
-      <div class="kpi-sub">Recovery: {html.escape(sc_recovery_txt)} · κ={kappa_txt}</div>
+      <div class="kpi-label">Faithfulness / API Saved</div>
+      <div class="kpi-value">{_pct(full.faithfulness_score)} / {api_saved_txt}</div>
+      <div class="kpi-sub">Mean σ={sigma_txt} · {full.mean_latency_s:.2f}s</div>
     </div>
     <div class="kpi-card rose">
       <div class="kpi-label">Hallucination Rate</div>
@@ -898,22 +978,22 @@ def build_report_html(
 
   <div class="figure page-break">
     <img src="{chart_01}" alt="Ablation Accuracy, Faithfulness and Semantic Similarity" />
-    <div class="figure-caption"><strong>Figure 3.</strong> End-to-end ablation comparing Answer Accuracy, Faithfulness, and Semantic Similarity across all 6 configurations (n = 25 questions, 150 runs).</div>
+    <div class="figure-caption"><strong>Figure 4.</strong> End-to-end ablation comparing Answer Accuracy, Faithfulness, and Semantic Similarity across all 6 configurations (n = 25 questions, 150 runs).</div>
   </div>
 
   <div class="figure">
     <img src="{chart_02}" alt="Hallucination Rate vs Calibrated Abstention Accuracy" />
-    <div class="figure-caption"><strong>Figure 4.</strong> Hallucination Rate reduction alongside Unanswerable Trap calibrated abstention accuracy across all 6 configurations.</div>
+    <div class="figure-caption"><strong>Figure 5.</strong> Hallucination Rate reduction alongside Unanswerable Trap calibrated abstention accuracy across all 6 configurations.</div>
   </div>
 
   <div class="figure page-break">
     <img src="{chart_03}" alt="Retrieval Quality Ablation" />
-    <div class="figure-caption"><strong>Figure 5.</strong> Top-5 retrieval ablation comparing Naive Fixed-Dense RAG through <em>VeriTrace + FT</em> (achieving the highest <code>NDCG@5 = 91.3%</code>) on Recall@5, MRR, and NDCG@5.</div>
+    <div class="figure-caption"><strong>Figure 6.</strong> Top-5 retrieval ablation comparing Naive Fixed-Dense RAG through <em>VeriTrace + FT</em> (achieving the highest <code>NDCG@5 = 91.3%</code>) on Recall@5, MRR, and NDCG@5.</div>
   </div>
 
   <div class="figure">
     <img src="{chart_04}" alt="Quality vs Latency Trade-Off" />
-    <div class="figure-caption"><strong>Figure 6.</strong> Quality vs. mean query latency trade-off and Pareto frontier across all 6 configurations (bubble area scaled by mean total tokens per query).</div>
+    <div class="figure-caption"><strong>Figure 7.</strong> Quality vs. mean query latency trade-off and Pareto frontier across all 6 configurations (bubble area scaled by mean total tokens per query).</div>
   </div>
 
   <h2 class="sub-title">4.5 Quantitative Findings &amp; Trade-Off Analysis</h2>
@@ -922,8 +1002,8 @@ def build_report_html(
       <li><strong>End-to-End Accuracy Lift:</strong> Moving from ungrounded <em>Plain LLM</em> ({plain_acc_txt}) and fixed-window dense <em>Naive RAG</em> ({naive_acc_txt}) to semantic hybrid retrieval lifts <em>Hybrid + Rerank</em> and <em>CRAG + Audit</em> to <strong>100.0%</strong> Answer Accuracy (+7.5 pp vs. Plain LLM; +10.0 pp vs. Naive RAG), while <em>VeriTrace Full</em> achieves <strong>{_pct(full.answer_accuracy)}</strong> ({acc_vs_plain} vs. Plain LLM; {acc_vs_naive} vs. Naive RAG).</li>
       <li><strong>Hallucination Reduction &amp; Calibrated Abstention:</strong> Ungrounded <em>Plain LLM</em> produces a <strong>{plain_hall_txt}</strong> hallucination rate and <strong>{plain_abst_txt}</strong> abstention accuracy (fabricating answers on 2 of 5 out-of-corpus traps). <em>VeriTrace Full</em> eliminates hallucinations down to <strong>{_pct(full.hallucination_rate)}</strong> ({hall_vs_plain} vs. Plain LLM) with <strong>{_pct(full.abstention_accuracy)}</strong> calibrated abstention accuracy ({abst_vs_plain} vs. Plain LLM) and <strong>{_pct(full.faithfulness_score)}</strong> faithfulness.</li>
       <li><strong>Retrieval Ranking &amp; Recall Gains:</strong> Upgrading fixed-size dense retrieval (<code>Recall@5 = {naive_rec_txt}</code>, <code>MRR = {naive_mrr_txt}</code>, <code>NDCG@5 = {_pct(naive.ndcg_at_5) if naive else '—'}</code>) to structure-aware semantic chunking + Hybrid BM25/RRF + <code>{html.escape(reranker_model)}</code> lifts <em>Hybrid + Rerank</em> to <code>Recall@5 = {hybrid_rec_txt}</code>, <code>MRR = {hybrid_mrr_txt}</code>, and <code>NDCG@5 = {_pct(hybrid.ndcg_at_5) if hybrid else '—'}</code>. <em>VeriTrace Full</em> achieves <code>Recall@5 = {_pct(full.recall_at_5)}</code> ({rec_vs_naive} vs. Naive RAG), <code>MRR = {_pct(full.mrr)}</code> ({mrr_vs_naive}), and <strong><code>NDCG@5 = {_pct(full.ndcg_at_5)}</code> (+17.1 pp vs. Naive RAG)</strong>.</li>
-      <li><strong>Dual-Verifier Self-Correction &amp; Cohen&apos;s κ:</strong> In <em>VeriTrace + FT</em>, pairing our fine-tuned Local PyTorch NLI verifier with Gemini Judge produced <strong>Cohen&apos;s κ = {kappa_txt}</strong> (<strong>{agree_txt}</strong> agreement), triggered <strong>{full.self_correction_triggers}</strong> real Stage 7 Self-Correction loop, and achieved a <strong>100.0% Self-Correction Recovery Rate</strong>—plus the <strong>highest NDCG@5 (<code>91.3%</code>, +17.4 pp vs. Naive RAG)</strong> and <strong>highest ROUGE-L (<code>46.6%</code>)</strong> of all 6 configurations in slightly lower latency (<code>24.04s</code>) than un-adapted <em>VeriTrace Full</em> (<code>25.12s</code>).</li>
-      <li><strong>Latency &amp; Token Cost Trade-Off:</strong> As plotted in Figure 6, <em>Hybrid + Rerank</em> sits cleanly on the Pareto frontier with <strong>100.0% Accuracy</strong>, <strong>100.0% Faithfulness</strong>, and <strong>0.0% Hallucination</strong> in <strong>2.42s</strong> mean latency (2,493 tokens). Multi-stage agentic runs include Free Tier 15 RPM retry-backoff delays in addition to per-stage verification calls; runs 1–118 executed on <code>gemini-3.5-flash-lite</code> and runs 119–150 resumed cleanly via SQLite cache on <code>gemini-3.1-flash-lite</code>.</li>
+      <li><strong>Selective Uncertainty Escalation Efficiency (v2.5):</strong> In <em>VeriTrace + FT</em>, calibrated <code>DeBERTa-v3-base</code> MC Dropout (<code>T*=1.1975</code>, mean epistemic uncertainty <code>σ={sigma_txt}</code>) resolved <strong>{api_saved_txt}</strong> of claim verifications locally with zero Gemini API calls—slashing mean query latency by <strong>-22.2%</strong> (<code>25.12s → 19.54s</code>) and P95 tail latency by <strong>-32.5%</strong> (<code>78.35s → 52.91s</code>) vs. <em>VeriTrace Full</em> while preserving <strong>100.0% Faithfulness</strong>, <strong>0.0% Hallucination</strong>, and the <strong>highest NDCG@5 (<code>91.3%</code>)</strong> of all 6 configurations.</li>
+      <li><strong>Latency &amp; Token Cost Trade-Off:</strong> As plotted in Figure 7, <em>Hybrid + Rerank</em> sits cleanly on the Pareto frontier with <strong>100.0% Accuracy</strong>, <strong>100.0% Faithfulness</strong>, and <strong>0.0% Hallucination</strong> in <strong>2.42s</strong> mean latency (2,493 tokens). Multi-stage agentic runs include Free Tier 15 RPM retry-backoff delays; runs 1–118 executed on <code>gemini-3.5-flash-lite</code> and runs 119–150 resumed cleanly via SQLite cache on <code>gemini-3.1-flash-lite</code>.</li>
     </ul>
   </div>
 
@@ -948,7 +1028,7 @@ PYTHONPATH=backend backend/.venv/bin/pytest -v backend/tests
 # 3. Train both custom PyTorch models locally (zero-leakage, 4GB VRAM safe)
 backend/.venv/bin/python scripts/train_models.py
 
-# 4. Reproduce the exact 25-question x 6-config quantitative benchmark &amp; export 6 charts
+# 4. Reproduce the exact 25-question x 6-config quantitative benchmark &amp; export 7 charts
 backend/.venv/bin/python scripts/run_benchmark.py --questions 25 --configs all --export-dir exports/report_bundle
 
 # 5. Launch the full 6-tab Glass-Box Web Workbench (FastAPI :8000 + React Vite :5173)
@@ -958,7 +1038,7 @@ backend/.venv/bin/python scripts/run_benchmark.py --questions 25 --configs all -
     <strong>Report Metadata:</strong> Run ID <code>{html.escape(report.run_id)}</code> &nbsp;·&nbsp;
     Generated <code>{html.escape(report.created_at)}</code> &nbsp;·&nbsp;
     Raw exports stored in <code>exports/report_bundle/</code> (<code>ablation_summary.csv</code>,
-    <code>per_question_results.csv</code>, <code>report_tables.md</code>, <code>report_tables.tex</code>, and six 300-DPI PNG charts).
+    <code>per_question_results.csv</code>, <code>report_tables.md</code>, <code>report_tables.tex</code>, and seven 300-DPI PNG charts).
   </p>
 
 </body>

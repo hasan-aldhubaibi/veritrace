@@ -2,7 +2,7 @@
 
 export type ChunkingStrategy = 'semantic' | 'fixed';
 export type EmbeddingSource = 'base' | 'finetuned';
-export type AuditorMode = 'gemini_llm' | 'local_nli' | 'dual_consensus';
+export type AuditorMode = 'selective_uncertainty' | 'dual_consensus' | 'local_nli' | 'gemini_llm';
 export type GroundingMode = 'strict' | 'hybrid_assistant';
 export type FileType = 'pdf' | 'md' | 'txt';
 export type CragGradeLabel = 'RELEVANT' | 'AMBIGUOUS' | 'IRRELEVANT';
@@ -155,7 +155,7 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   mode: 'rag',
   chunking_strategy: 'semantic',
   embedding_source: 'finetuned',
-  auditor_mode: 'dual_consensus',
+  auditor_mode: 'selective_uncertainty',
   grounding_mode: 'strict',
   use_bm25: true,
   use_reranker: true,
@@ -206,6 +206,10 @@ export interface VerifiedClaim {
   local_nli_verdict?: ClaimVerdict | null;
   local_nli_confidence?: number | null;
   verifiers_agree?: boolean | null;
+  epistemic_uncertainty?: number | null;
+  predictive_entropy?: number | null;
+  escalated_to_gemini?: boolean | null;
+  verified_by?: 'local_deberta' | 'gemini_escalated' | 'dual_consensus' | 'gemini_llm' | 'local_nli' | null;
 }
 
 export interface AuditReport {
@@ -220,6 +224,11 @@ export interface AuditReport {
   cohens_kappa?: number | null;
   agreement_rate?: number | null;
   local_nli_latency_ms?: number | null;
+  local_verified_count?: number;
+  escalated_count?: number;
+  api_calls_saved_pct?: number | null;
+  mean_epistemic_uncertainty?: number | null;
+  calibration_temperature?: number | null;
 }
 
 export interface TokenUsage {
@@ -321,7 +330,7 @@ export interface EmbedderEpochMetric {
   recall_at_1: number;
   recall_at_5: number;
   mrr_at_5: number;
-  ndcg_at_5: number;
+  ndcg_at_5?: number;
 }
 
 export interface EmbedderTrainingReport {
@@ -329,8 +338,10 @@ export interface EmbedderTrainingReport {
   base_model: string;
   loss_function: string;
   device: string;
-  fp16_amp: boolean;
+  fp16_amp?: boolean;
+  precision?: string;
   batch_size: number;
+  mini_batch_size?: number;
   learning_rate: number;
   epochs_completed: number;
   best_epoch: number;
@@ -341,6 +352,12 @@ export interface EmbedderTrainingReport {
   created_at: string;
   base_metrics: Record<string, number>;
   finetuned_metrics: Record<string, number>;
+  scifact_ood_base?: Record<string, number>;
+  scifact_ood_finetuned?: Record<string, number>;
+  scifact_ood_lift?: Record<string, number>;
+  veritrace_corpus_base?: Record<string, number>;
+  veritrace_corpus_finetuned?: Record<string, number>;
+  veritrace_corpus_lift?: Record<string, number>;
   lift: Record<string, number>;
   epochs: EmbedderEpochMetric[];
 }
@@ -351,16 +368,54 @@ export interface NliEpochMetric {
   val_loss: number;
   val_accuracy: number;
   val_macro_f1: number;
+  val_binary_auroc?: number;
+}
+
+export interface ReliabilityBin {
+  bin_center: number;
+  confidence: number;
+  accuracy: number;
+  count: number;
+}
+
+export interface CalibrationReport {
+  temperature: number;
+  nll_before: number;
+  nll_after: number;
+  ece_before: number;
+  ece_after: number;
+  ece_reduction: number;
+  brier_before: number;
+  brier_after: number;
+  reliability_bins_before: ReliabilityBin[];
+  reliability_bins_after: ReliabilityBin[];
+}
+
+export interface NliBenchmarkMetrics {
+  n_samples: number;
+  accuracy: number;
+  three_class_accuracy: number;
+  macro_f1: number;
+  binary_hallucination_f1: number;
+  binary_hallucination_auroc: number;
+  ece: number;
+  brier_score: number;
+  confusion_matrix: number[][];
 }
 
 export interface NliTrainingReport {
   model_name: string;
   base_model: string;
+  training_method?: string;
+  trainable_params?: number;
+  total_params?: number;
   loss_function: string;
   labels: ClaimVerdict[];
   device: string;
-  fp16_amp: boolean;
+  fp16_amp?: boolean;
+  precision?: string;
   batch_size: number;
+  micro_batch_size?: number;
   learning_rate: number;
   epochs_completed: number;
   best_epoch: number;
@@ -373,6 +428,14 @@ export interface NliTrainingReport {
   best_val_loss: number;
   confusion_matrix: number[][];
   per_class: Record<string, { precision: number; recall: number; f1: number; support: number }>;
+  calibration?: CalibrationReport;
+  benchmarks?: {
+    zero_shot_ragtruth_baseline?: NliBenchmarkMetrics;
+    zero_shot_halueval_baseline?: NliBenchmarkMetrics;
+    ragtruth_test: NliBenchmarkMetrics;
+    scifact_ood: NliBenchmarkMetrics;
+    halueval_ood: NliBenchmarkMetrics;
+  };
   epochs: NliEpochMetric[];
 }
 
@@ -411,6 +474,11 @@ export interface TrainingStatusResponse {
 export interface NliPredictResponse {
   verdict: ClaimVerdict;
   confidence: number;
+  epistemic_uncertainty?: number;
+  predictive_entropy?: number;
+  should_escalate?: boolean;
+  calibration_temperature?: number;
+  mc_passes?: number;
   probabilities: Record<ClaimVerdict, number>;
   latency_ms: number;
   device: string;
@@ -524,6 +592,10 @@ export interface QuestionResult {
   retrieved_doc_names: string[];
   cohens_kappa?: number | null;
   verifier_agreement_rate?: number | null;
+  api_calls_saved_pct?: number | null;
+  local_verified_count?: number;
+  escalated_count?: number;
+  mean_epistemic_uncertainty?: number | null;
   from_cache: boolean;
 }
 
@@ -556,6 +628,8 @@ export interface ConfigSummary {
   mean_tokens_per_query: number;
   mean_cohens_kappa?: number | null;
   mean_verifier_agreement?: number | null;
+  mean_api_calls_saved_pct?: number | null;
+  mean_epistemic_uncertainty?: number | null;
   category_accuracy: Record<string, number>;
 }
 

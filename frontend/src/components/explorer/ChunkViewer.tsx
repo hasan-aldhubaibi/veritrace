@@ -63,7 +63,7 @@ export const ChunkViewer: React.FC<ChunkViewerProps> = ({ documents }) => {
             )}
           </select>
 
-          <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-lab-950 border border-slate-200 dark:border-slate-800 text-xs">
+          <div className="inline-flex rounded-lg p-0.5 bg-surface-panel border border-surface-border text-xs">
             <button
               type="button"
               onClick={() => setStrategy('semantic')}

@@ -66,7 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isDark = getSurfaceThemeMeta(surfaceTheme).isDark;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-surface-border bg-surface-canvas/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-surface-border bg-surface-canvas">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-5 h-15 py-2.5 flex items-center justify-between gap-3">
         {/* Brand Identity */}
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
@@ -79,7 +79,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 VeriTrace
               </span>
               <span className="px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase tracking-wider rounded bg-accent/15 text-accent-text border border-accent/25">
-                v2.0
+                v2.5
               </span>
             </div>
             <p className="text-[10px] text-content-muted leading-none mt-0.5 hidden 2xl:block">

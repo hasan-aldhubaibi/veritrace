@@ -170,7 +170,7 @@ export const EvaluationLabPage: React.FC<EvaluationLabPageProps> = ({
           <QuestionAuditTable report={report} />
         </>
       ) : (
-        <div className="rounded-2xl border border-dashed border-surface-border-strong bg-surface-card/50 p-10 text-center space-y-3">
+        <div className="rounded-2xl border border-dashed border-surface-border bg-surface-card p-10 text-center space-y-3">
           <BarChart3 className="w-8 h-8 mx-auto text-accent-text opacity-70" />
           <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             No Completed Ablation Run Cached Yet

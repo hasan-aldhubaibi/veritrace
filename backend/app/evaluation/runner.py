@@ -132,12 +132,12 @@ ABLATION_PRESETS: dict[EvalConfigName, AblationPreset] = {
     "veritrace_finetuned": AblationPreset(
         name="veritrace_finetuned",
         display_name="VeriTrace + FT",
-        description="Full 7-stage pipeline + Fine-Tuned BGE-small Embeddings + Dual-Verifier Consensus (Gemini + Local PyTorch NLI).",
+        description="Full 7-stage pipeline + Fine-Tuned BGE-base Embeddings + Calibrated DeBERTa-v3 MC Dropout Selective Uncertainty Escalation.",
         pipeline_config=PipelineConfig(
             mode="rag",
             chunking_strategy="semantic",
             embedding_source="finetuned",
-            auditor_mode="dual_consensus",
+            auditor_mode="selective_uncertainty",
             grounding_mode="strict",
             use_bm25=True,
             use_reranker=True,
@@ -361,8 +361,12 @@ def aggregate_ablation_report(
 
         kappas = [r.cohens_kappa for r in cfg_rows if r.cohens_kappa is not None]
         agrees = [r.verifier_agreement_rate for r in cfg_rows if r.verifier_agreement_rate is not None]
+        api_saved = [r.api_calls_saved_pct for r in cfg_rows if r.api_calls_saved_pct is not None]
+        sigmas = [r.mean_epistemic_uncertainty for r in cfg_rows if r.mean_epistemic_uncertainty is not None]
         mean_kappa = _mean_or_zero(kappas) if kappas else None
         mean_agree = _mean_or_zero(agrees) if agrees else None
+        mean_api_saved = round(float(np.mean(api_saved)), 1) if api_saved else None
+        mean_sigma = _mean_or_zero(sigmas) if sigmas else None
 
         # Per-category accuracy breakdown
         cat_acc: dict[str, float] = {}
@@ -406,6 +410,8 @@ def aggregate_ablation_report(
                 mean_tokens_per_query=mean_tok,
                 mean_cohens_kappa=mean_kappa,
                 mean_verifier_agreement=mean_agree,
+                mean_api_calls_saved_pct=mean_api_saved,
+                mean_epistemic_uncertainty=mean_sigma,
                 category_accuracy=cat_acc,
             )
         )
@@ -589,6 +595,12 @@ class AblationRunner:
             retrieved_doc_names=[c.filename for c in response.retrieved_chunks],
             cohens_kappa=response.final_audit.cohens_kappa if response.final_audit else None,
             verifier_agreement_rate=response.final_audit.agreement_rate if response.final_audit else None,
+            api_calls_saved_pct=response.final_audit.api_calls_saved_pct if response.final_audit else None,
+            local_verified_count=response.final_audit.local_verified_count if response.final_audit else 0,
+            escalated_count=response.final_audit.escalated_count if response.final_audit else 0,
+            mean_epistemic_uncertainty=(
+                response.final_audit.mean_epistemic_uncertainty if response.final_audit else None
+            ),
             from_cache=False,
         )
 

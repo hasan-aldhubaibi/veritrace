@@ -105,3 +105,190 @@ def test_history_store_crud(tmp_path: Path) -> None:
     assert store.delete(hid) is True
     assert store.get(hid) is None
     assert store.clear() == 0
+
+
+def test_selective_uncertainty_audit_and_api_savings() -> None:
+    """Verify selective_uncertainty skips Gemini completely when all claims have low epistemic sigma."""
+    import asyncio
+
+    from app.schemas.documents import RetrievedChunk
+    from app.services.claim_auditor import ClaimAuditor
+
+    class _FakeLowUncertaintyNli:
+        is_available = True
+
+        def predict_batch_with_uncertainty(self, pairs, mc_passes=10):
+            return (
+                [
+                    {
+                        "verdict": "SUPPORTED",
+                        "confidence": 0.94,
+                        "epistemic_uncertainty": 0.02,
+                        "predictive_entropy": 0.18,
+                        "should_escalate": False,
+                        "calibration_temperature": 1.35,
+                        "mc_passes": mc_passes,
+                        "probabilities": {
+                            "SUPPORTED": 0.94,
+                            "PARTIALLY_SUPPORTED": 0.04,
+                            "UNSUPPORTED": 0.02,
+                        },
+                    }
+                    for _ in pairs
+                ],
+                38.5,
+            )
+
+    class _ShouldNotCallLlm:
+        fast_model = "fake-fast"
+
+        async def generate_structured(self, *args, **kwargs):
+            raise AssertionError("Gemini LLM should NOT be called when all claims are confident locally!")
+
+    chunks = [
+        RetrievedChunk(
+            chunk_id="c1",
+            doc_id="d1",
+            filename="02_rag.md",
+            title="RAG",
+            section_heading="BM25",
+            chunk_index=0,
+            text="The default Okapi BM25 hyperparameters are k1 = 1.5 and b = 0.75. RRF uses smoothing constant k = 60.",
+            rank=1,
+        )
+    ]
+    auditor = ClaimAuditor(_ShouldNotCallLlm(), local_nli=_FakeLowUncertaintyNli())  # type: ignore[arg-type]
+    report, metrics = asyncio.run(
+        auditor.audit(
+            "What are BM25 defaults?",
+            "The default Okapi BM25 hyperparameters are k1 = 1.5 and b = 0.75. RRF uses smoothing constant k = 60.",
+            chunks,
+            auditor_mode="selective_uncertainty",
+        )
+    )
+    assert metrics is None
+    assert report.auditor_mode == "selective_uncertainty"
+    assert report.api_calls_saved_pct == 100.0
+    assert report.local_verified_count == len(report.claims)
+    assert report.escalated_count == 0
+    assert report.calibration_temperature == 1.35
+    assert all(c.verified_by == "local_deberta" for c in report.claims)
+    assert all(c.epistemic_uncertainty == 0.02 for c in report.claims)
+
+
+def test_selective_uncertainty_escalates_only_uncertain_claims() -> None:
+    """Verify selective_uncertainty escalates ONLY high-uncertainty claims in a single batched Gemini call."""
+    import asyncio
+
+    from app.schemas.documents import RetrievedChunk
+    from app.schemas.pipeline import VerifiedClaim
+    from app.services.claim_auditor import ClaimAuditor, _RawAuditOutput
+    from app.services.llm_client import LLMCallMetrics
+
+    class _MixedUncertaintyNli:
+        is_available = True
+
+        def predict_batch_with_uncertainty(self, pairs, mc_passes=10):
+            out = []
+            for idx, _ in enumerate(pairs):
+                if idx == 0:
+                    out.append(
+                        {
+                            "verdict": "SUPPORTED",
+                            "confidence": 0.95,
+                            "epistemic_uncertainty": 0.015,
+                            "predictive_entropy": 0.12,
+                            "should_escalate": False,
+                            "calibration_temperature": 1.25,
+                            "mc_passes": mc_passes,
+                            "probabilities": {"SUPPORTED": 0.95, "PARTIALLY_SUPPORTED": 0.03, "UNSUPPORTED": 0.02},
+                        }
+                    )
+                else:
+                    out.append(
+                        {
+                            "verdict": "PARTIALLY_SUPPORTED",
+                            "confidence": 0.54,
+                            "epistemic_uncertainty": 0.14,
+                            "predictive_entropy": 0.92,
+                            "should_escalate": True,
+                            "calibration_temperature": 1.25,
+                            "mc_passes": mc_passes,
+                            "probabilities": {"SUPPORTED": 0.30, "PARTIALLY_SUPPORTED": 0.54, "UNSUPPORTED": 0.16},
+                        }
+                    )
+            return out, 42.0
+
+    class _RecordingLlm:
+        fast_model = "fake-fast"
+        calls = 0
+
+        async def generate_structured(self, prompt, response_schema, **kwargs):
+            self.calls += 1
+            assert "claim_id=2" in prompt
+            assert "claim_id=1" not in prompt
+            return (
+                _RawAuditOutput(
+                    is_abstention=False,
+                    claims=[
+                        VerifiedClaim(
+                            claim_id=2,
+                            claim_text="RRF uses smoothing constant k = 10 by default.",
+                            verdict="UNSUPPORTED",
+                            confidence=0.97,
+                            explanation="Source states k = 60, not k = 10.",
+                        )
+                    ],
+                ),
+                LLMCallMetrics(prompt_tokens=80, completion_tokens=20, total_tokens=100, latency_ms=150.0, model="fake"),
+            )
+
+    llm = _RecordingLlm()
+    chunks = [
+        RetrievedChunk(
+            chunk_id="c1",
+            doc_id="d1",
+            filename="02_rag.md",
+            title="RAG",
+            section_heading="BM25",
+            chunk_index=0,
+            text="The default Okapi BM25 hyperparameters are k1 = 1.5 and b = 0.75. RRF uses smoothing constant k = 60.",
+            rank=1,
+        )
+    ]
+    auditor = ClaimAuditor(llm, local_nli=_MixedUncertaintyNli())  # type: ignore[arg-type]
+    report, metrics = asyncio.run(
+        auditor.audit(
+            "What are BM25 and RRF defaults?",
+            "The default Okapi BM25 hyperparameters are k1 = 1.5 and b = 0.75. RRF uses smoothing constant k = 10 by default.",
+            chunks,
+            auditor_mode="selective_uncertainty",
+        )
+    )
+    assert llm.calls == 1
+    assert metrics is not None
+    assert report.local_verified_count == 1
+    assert report.escalated_count == 1
+    assert report.api_calls_saved_pct == 50.0
+    assert report.unsupported_count == 1
+    assert report.claims[0].verified_by == "local_deberta"
+    assert report.claims[1].verified_by == "gemini_escalated"
+    assert report.claims[1].escalated_to_gemini is True
+
+
+def test_mc_dropout_local_nli_fields() -> None:
+    verifier = LocalNliVerifier(get_settings())
+    if not verifier.is_available:
+        pytest.skip("Local NLI weights not trained in this environment.")
+
+    res = verifier.predict_with_uncertainty(
+        "The default Okapi BM25 hyperparameters are k1 = 1.5 and b = 0.75.",
+        "Okapi BM25 uses k1 = 1.5 and b = 0.75 by default.",
+        mc_passes=5,
+    )
+    assert "epistemic_uncertainty" in res
+    assert "predictive_entropy" in res
+    assert "should_escalate" in res
+    assert "calibration_temperature" in res
+    assert res["mc_passes"] == 5
+    assert 0.0 <= float(res["epistemic_uncertainty"]) <= 1.0

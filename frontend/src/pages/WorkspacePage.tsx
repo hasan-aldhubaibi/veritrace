@@ -461,7 +461,7 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
         )}
 
         {!response && !isStreaming && !errorMsg && (
-          <div className="rounded-2xl border border-dashed border-surface-border-strong bg-surface-card/40 p-8 text-center text-xs text-content-muted space-y-2">
+          <div className="rounded-2xl border border-dashed border-surface-border bg-surface-card p-8 text-center text-xs text-content-muted space-y-2">
             <Loader2 className="w-6 h-6 mx-auto opacity-30" />
             <p className="font-medium text-content-secondary">Ready for Glass-Box Execution</p>
             <p>

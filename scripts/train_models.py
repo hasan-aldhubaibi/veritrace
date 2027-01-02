@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Standalone CLI to build zero-leakage datasets, train both PyTorch models, and export charts."""
+"""VeriTrace v2.5 full PyTorch training CLI: BGE-base GradCache + DeBERTa-v3-base LoRA + Calibration + OOD."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -13,44 +14,18 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.config import get_settings
-from app.evaluation.report_exporter import (
-    plot_05_training_curves_and_confusion,
-    plot_06_base_vs_finetuned_retrieval,
-)
-from app.training.dataset_builder import build_training_datasets
 from app.training.train_embedder import train_embedder_model
 from app.training.train_nli_auditor import train_nli_auditor_model
 
 
 def _parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train VeriTrace v2.0 local PyTorch models.")
-    parser.add_argument("--rebuild-data", action="store_true", help="Rebuild training datasets from corpus.")
-    parser.add_argument("--embedder-epochs", type=int, default=5, help="Epochs for BGE-small fine-tuning.")
-    parser.add_argument("--nli-epochs", type=int, default=8, help="Epochs for MiniLM-L6 3-class NLI verifier.")
-    parser.add_argument("--only-nli", action="store_true", help="Only retrain Model #2 (Local NLI) and re-export charts.")
-    parser.add_argument("--batch-size", type=int, default=4, help="Micro batch size (default 4 + grad_accum=2, 4GB VRAM safe).")
-    parser.add_argument("--export-dir", type=str, default="exports/report_bundle", help="Chart output dir.")
+    parser = argparse.ArgumentParser(description="Train VeriTrace v2.5 research-grade PyTorch models.")
+    parser.add_argument("--embedder-epochs", type=int, default=3)
+    parser.add_argument("--msmarco-limit", type=int, default=4500)
+    parser.add_argument("--nli-epochs", type=int, default=3)
+    parser.add_argument("--only-embedder", action="store_true")
+    parser.add_argument("--only-nli", action="store_true")
     return parser.parse_args()
-
-
-def _on_progress(event: dict[str, object]) -> None:
-    model = event.get("model")
-    data = event.get("data", {})
-    if not isinstance(data, dict):
-        return
-    if model == "embedder":
-        print(
-            f"   [Embedder] Epoch {data.get('epoch')}: "
-            f"train_loss={data.get('train_loss'):.4f} | val_loss={data.get('val_loss'):.4f} | "
-            f"R@1={data.get('recall_at_1')*100:.1f}% | R@5={data.get('recall_at_5')*100:.1f}% | "
-            f"MRR@5={data.get('mrr_at_5')*100:.1f}% | NDCG@5={data.get('ndcg_at_5')*100:.1f}%"
-        )
-    elif model == "nli":
-        print(
-            f"   [Local NLI] Epoch {data.get('epoch')}: "
-            f"train_loss={data.get('train_loss'):.4f} | val_loss={data.get('val_loss'):.4f} | "
-            f"val_acc={data.get('val_accuracy')*100:.1f}% | macro_f1={data.get('val_macro_f1')*100:.1f}%"
-        )
 
 
 def main() -> int:
@@ -58,79 +33,65 @@ def main() -> int:
     settings = get_settings()
     settings.ensure_directories()
 
-    print("[1/4] Building zero-leakage datasets from curated corpus...")
-    manifest = build_training_datasets(settings, force=args.rebuild_data)
-    rt_info = manifest["retrieval_triplets"]
-    nli_info = manifest["nli_claims"]
-    print(
-        f"      Retrieval triplets: {rt_info['total']} (train={rt_info['train']}, val={rt_info['val']}, "
-        f"max_eval_sim={rt_info['max_eval_similarity']}, rejected_leak={rt_info['rejected_for_leakage']})"
-    )
-    print(
-        f"      NLI claim pairs:    {nli_info['total']} (train={nli_info['train']}, val={nli_info['val']}, "
-        f"classes={nli_info['class_counts']}, max_eval_sim={nli_info['max_eval_similarity']}, "
-        f"rejected_leak={nli_info['rejected_for_leakage']})"
-    )
+    emb_report = None
+    nli_report = None
 
-    if args.only_nli and (settings.models_dir / "embedder_training_report.json").exists():
-        import json as _json
-
-        print("\n[2/4] Reusing saved Model #1 (BGE-small) report (--only-nli)...")
-        emb_report = _json.loads((settings.models_dir / "embedder_training_report.json").read_text(encoding="utf-8"))
-    else:
-        print("\n[2/4] Fine-tuning Model #1 — BAAI/bge-small-en-v1.5 (MultipleNegativesRankingLoss)...")
+    if not args.only_nli:
+        print("\n" + "=" * 86)
+        print("[1/2] TRAINING MODEL #1: BAAI/bge-base-en-v1.5 (GradCache MNRL, bf16)")
+        print("=" * 86)
         emb_report = train_embedder_model(
             settings,
             epochs=args.embedder_epochs,
-            batch_size=args.batch_size,
-            progress_callback=_on_progress,
+            msmarco_limit=args.msmarco_limit,
         )
         print(
-            f"      Saved -> {emb_report['saved_path']} | Best Epoch: {emb_report['best_epoch']} | "
-            f"Time: {emb_report['training_time_s']}s | Device: {emb_report['device']}"
+            f"      Saved -> {emb_report['saved_path']} | Best Ep: {emb_report['best_epoch']} | "
+            f"Time: {emb_report['training_time_s']}s | Precision: {emb_report['precision']}"
+        )
+        print(f"      SciFact OOD Base -> FT: {emb_report['scifact_ood_base']} -> {emb_report['scifact_ood_finetuned']}")
+        print(f"      VeriTrace Corpus Base -> FT: {emb_report['veritrace_corpus_base']} -> {emb_report['veritrace_corpus_finetuned']}")
+
+    if not args.only_embedder:
+        print("\n" + "=" * 86)
+        print("[2/2] TRAINING MODEL #2: microsoft/deberta-v3-base (LoRA r=16, bf16, T* Calibration, 3 OOD Sets)")
+        print("=" * 86)
+        nli_report = train_nli_auditor_model(
+            settings,
+            epochs=args.nli_epochs,
+        )
+        cal = nli_report["calibration"]
+        bm = nli_report["benchmarks"]
+        print(
+            f"      Saved -> {nli_report['saved_path']} | Best Ep: {nli_report['best_epoch']} | "
+            f"Time: {nli_report['training_time_s']}s | Precision: {nli_report['precision']}"
+        )
+        print(
+            f"      Calibration: T*={cal['temperature']} | ECE {cal['ece_before']} -> {cal['ece_after']} | "
+            f"Brier {cal['brier_before']} -> {cal['brier_after']}"
+        )
+        print(f"      RAGTruth Test: Acc={bm['ragtruth_test']['three_class_accuracy']*100:.1f}% | Macro-F1={bm['ragtruth_test']['macro_f1']*100:.1f}% | AUROC={bm['ragtruth_test']['binary_hallucination_auroc']:.4f}")
+        print(f"      SciFact OOD:   Acc={bm['scifact_ood']['accuracy']*100:.1f}% | Bin-F1={bm['scifact_ood']['binary_hallucination_f1']*100:.1f}% | AUROC={bm['scifact_ood']['binary_hallucination_auroc']:.4f}")
+        print(f"      HaluEval OOD:  Acc={bm['halueval_ood']['accuracy']*100:.1f}% | Bin-F1={bm['halueval_ood']['binary_hallucination_f1']*100:.1f}% | AUROC={bm['halueval_ood']['binary_hallucination_auroc']:.4f}")
+
+    # Export all 7 300-DPI white-background charts when reports are ready
+    emb_path = settings.models_dir / "embedder_training_report.json"
+    nli_path = settings.models_dir / "nli_training_report.json"
+    if emb_path.exists() and nli_path.exists():
+        from app.evaluation.report_exporter import (
+            plot_05_training_curves_and_confusion,
+            plot_06_calibration_and_ood_benchmarks,
+            plot_07_base_vs_finetuned_retrieval,
         )
 
-    print("\n[3/4] Fine-tuning Model #2 — cross-encoder/ms-marco-MiniLM-L-6-v2 (3-class NLI Auditor)...")
-    nli_report = train_nli_auditor_model(
-        settings,
-        epochs=args.nli_epochs,
-        batch_size=args.batch_size,
-        progress_callback=_on_progress,
-    )
-    print(
-        f"      Saved -> {nli_report['saved_path']} | Best Epoch: {nli_report['best_epoch']} | "
-        f"Acc: {nli_report['best_accuracy']*100:.1f}% | Macro-F1: {nli_report['best_macro_f1']*100:.1f}% | "
-        f"Time: {nli_report['training_time_s']}s | Device: {nli_report['device']}"
-    )
+        er = json.loads(emb_path.read_text(encoding="utf-8"))
+        nr = json.loads(nli_path.read_text(encoding="utf-8"))
+        out_dir = REPO_ROOT / "exports" / "report_bundle"
+        plot_05_training_curves_and_confusion(er, nr, out_dir / "05_training_curves_and_nli_confusion.png")
+        plot_06_calibration_and_ood_benchmarks(nr, out_dir / "06_calibration_and_ood_benchmarks.png")
+        plot_07_base_vs_finetuned_retrieval(er, out_dir / "07_base_vs_finetuned_retrieval.png")
+        print(f"\n[OK] Exported training charts 05, 06, 07 to {out_dir}")
 
-    print("\n[4/4] Exporting 300-DPI white-background training charts...")
-    export_dir = Path(args.export_dir)
-    if not export_dir.is_absolute():
-        export_dir = (REPO_ROOT / export_dir).resolve()
-    chart_05 = export_dir / "05_training_curves_and_nli_confusion.png"
-    chart_06 = export_dir / "06_base_vs_finetuned_retrieval.png"
-    plot_05_training_curves_and_confusion(emb_report, nli_report, chart_05)
-    plot_06_base_vs_finetuned_retrieval(emb_report, chart_06)
-    print(f"      - {chart_05}")
-    print(f"      - {chart_06}")
-
-    print("\n" + "=" * 78)
-    print("VERITRACE v2.0 TRAINING SUMMARY")
-    print("=" * 78)
-    b = emb_report["base_metrics"]
-    ft = emb_report["finetuned_metrics"]
-    print(
-        f"Model #1 (BGE-small) | R@1: {b['recall_at_1']*100:.1f}% -> {ft['recall_at_1']*100:.1f}% | "
-        f"R@5: {b['recall_at_5']*100:.1f}% -> {ft['recall_at_5']*100:.1f}% | "
-        f"MRR@5: {b['mrr_at_5']*100:.1f}% -> {ft['mrr_at_5']*100:.1f}% | "
-        f"NDCG@5: {b['ndcg_at_5']*100:.1f}% -> {ft['ndcg_at_5']*100:.1f}%"
-    )
-    print(
-        f"Model #2 (Local NLI) | Best Val Accuracy: {nli_report['best_accuracy']*100:.1f}% | "
-        f"Macro-F1: {nli_report['best_macro_f1']*100:.1f}% | "
-        f"Confusion Matrix: {nli_report['confusion_matrix']}"
-    )
-    print("=" * 78)
     return 0
 
 

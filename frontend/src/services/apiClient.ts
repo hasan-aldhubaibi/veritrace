@@ -252,11 +252,12 @@ export async function fetchTrainingStatus(): Promise<TrainingStatusResponse> {
 export async function predictLocalNli(
   evidence: string,
   claim: string,
+  mcPasses = 10,
 ): Promise<NliPredictResponse> {
   const resp = await fetch(`${API_BASE}/api/training/nli-predict`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ evidence, claim }),
+    body: JSON.stringify({ evidence, claim, mc_passes: mcPasses }),
   });
   return handleJson<NliPredictResponse>(resp);
 }

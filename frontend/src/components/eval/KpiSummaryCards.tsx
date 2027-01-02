@@ -68,9 +68,11 @@ export const KpiSummaryCards: React.FC<KpiSummaryCardsProps> = ({ report }) => {
           ? `Recovery ${fmtPct(bestSummary.self_correction_recovery_rate)}`
           : `${bestSummary.self_correction_triggers} self-corrections`,
       sub: `CRAG: ${bestSummary.crag_rewrite_triggers} · Lat: ${bestSummary.mean_latency_s.toFixed(2)}s${
-        bestSummary.mean_cohens_kappa !== null && bestSummary.mean_cohens_kappa !== undefined
-          ? ` · κ=${bestSummary.mean_cohens_kappa.toFixed(2)}`
-          : ''
+        bestSummary.mean_api_calls_saved_pct !== null && bestSummary.mean_api_calls_saved_pct !== undefined
+          ? ` · API -${bestSummary.mean_api_calls_saved_pct.toFixed(0)}%`
+          : bestSummary.mean_cohens_kappa !== null && bestSummary.mean_cohens_kappa !== undefined
+            ? ` · κ=${bestSummary.mean_cohens_kappa.toFixed(2)}`
+            : ''
       }`,
       icon: ShieldCheck,
       accent: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/25',

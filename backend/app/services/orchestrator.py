@@ -488,8 +488,9 @@ class VeriTraceOrchestrator:
                 return
             if config.use_claim_verification and not outside_kb:
                 auditor_label = {
-                    "dual_consensus": "Dual-Verifier Consensus Auditor (Gemini + Local NLI)",
-                    "local_nli": "Local Trained PyTorch NLI Auditor (Zero API)",
+                    "selective_uncertainty": "Selective Uncertainty Auditor (DeBERTa-v3 MC Dropout)",
+                    "dual_consensus": "Dual-Verifier Consensus Auditor (Gemini + Local DeBERTa)",
+                    "local_nli": "Local Trained DeBERTa-v3 NLI Auditor (Zero API)",
                     "gemini_llm": "Atomic Claim Decomposition & Auditor",
                 }.get(config.auditor_mode, "Atomic Claim Decomposition & Auditor")
                 yield TraceEvent(
@@ -521,6 +522,13 @@ class VeriTraceOrchestrator:
                     if initial_audit.cohens_kappa is not None
                     else ""
                 )
+                esc_suffix = (
+                    f" | API saved {initial_audit.api_calls_saved_pct:.0f}% "
+                    f"({initial_audit.local_verified_count} local / {initial_audit.escalated_count} escalated)"
+                    if initial_audit.auditor_mode == "selective_uncertainty"
+                    and initial_audit.api_calls_saved_pct is not None
+                    else ""
+                )
                 audit_summary = (
                     "Verified clean abstention (0 fabricated claims, 100% faithfulness)."
                     if initial_audit.is_abstention
@@ -529,7 +537,7 @@ class VeriTraceOrchestrator:
                         f"{initial_audit.supported_count} supported, "
                         f"{initial_audit.partially_supported_count} partial, "
                         f"{initial_audit.unsupported_count} unsupported "
-                        f"(Faith {initial_audit.faithfulness_score:.0%}{kappa_suffix})."
+                        f"(Faith {initial_audit.faithfulness_score:.0%}{kappa_suffix}{esc_suffix})."
                     )
                 )
                 trace6 = StageTrace(
@@ -549,6 +557,11 @@ class VeriTraceOrchestrator:
                         "cohens_kappa": initial_audit.cohens_kappa,
                         "agreement_rate": initial_audit.agreement_rate,
                         "local_nli_latency_ms": initial_audit.local_nli_latency_ms,
+                        "local_verified_count": initial_audit.local_verified_count,
+                        "escalated_count": initial_audit.escalated_count,
+                        "api_calls_saved_pct": initial_audit.api_calls_saved_pct,
+                        "mean_epistemic_uncertainty": initial_audit.mean_epistemic_uncertainty,
+                        "calibration_temperature": initial_audit.calibration_temperature,
                     },
                 )
                 stages.append(trace6)

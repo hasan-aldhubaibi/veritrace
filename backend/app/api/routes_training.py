@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 from app.config import Settings
 from app.evaluation.report_exporter import (
     plot_05_training_curves_and_confusion,
-    plot_06_base_vs_finetuned_retrieval,
+    plot_06_calibration_and_ood_benchmarks,
+    plot_07_base_vs_finetuned_retrieval,
 )
 from app.services.document_store import DocumentStore
 from app.services.local_nli import LocalNliVerifier
@@ -37,6 +38,7 @@ class TrainingRunRequest(BaseModel):
 class NliPredictRequest(BaseModel):
     evidence: str = Field(..., min_length=1, max_length=4000)
     claim: str = Field(..., min_length=1, max_length=1000)
+    mc_passes: int = Field(default=10, ge=1, le=20)
 
 
 def _read_json_if_exists(primary: Path, fallback: Path | None = None) -> dict[str, Any] | None:
@@ -86,7 +88,12 @@ async def predict_local_nli(request: Request, body: NliPredictRequest) -> dict[s
             detail="Local NLI model weights are not trained yet. Run Training Studio or scripts/train_models.py.",
         )
     try:
-        return await asyncio.to_thread(local_nli.predict_pair, body.evidence, body.claim)
+        return await asyncio.to_thread(
+            local_nli.predict_with_uncertainty,
+            body.evidence,
+            body.claim,
+            mc_passes=body.mc_passes,
+        )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -147,8 +154,11 @@ async def stream_model_training(request: Request, body: TrainingRunRequest) -> S
             plot_05_training_curves_and_confusion(
                 emb_report, nli_report, export_dir / "05_training_curves_and_nli_confusion.png"
             )
-            plot_06_base_vs_finetuned_retrieval(
-                emb_report, export_dir / "06_base_vs_finetuned_retrieval.png"
+            plot_06_calibration_and_ood_benchmarks(
+                nli_report, export_dir / "06_calibration_and_ood_benchmarks.png"
+            )
+            plot_07_base_vs_finetuned_retrieval(
+                emb_report, export_dir / "07_base_vs_finetuned_retrieval.png"
             )
 
             _emit(

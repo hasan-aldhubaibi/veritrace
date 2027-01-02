@@ -54,8 +54,9 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
 );
 
 const AUDITOR_OPTIONS: { id: AuditorMode; label: string }[] = [
+  { id: 'selective_uncertainty', label: 'Selective' },
   { id: 'dual_consensus', label: 'Dual' },
-  { id: 'local_nli', label: 'Local NLI' },
+  { id: 'local_nli', label: 'Local' },
   { id: 'gemini_llm', label: 'Gemini' },
 ];
 

@@ -48,14 +48,14 @@ export function App(): React.ReactElement {
       setSurfaceTheme(
         isValidSurfaceTheme(savedLight) && !getSurfaceThemeMeta(savedLight).isDark
           ? savedLight
-          : 'nordic-light',
+          : 'crisp-light',
       );
     } else {
       const savedDark = window.localStorage.getItem(STORAGE_KEYS.lastDarkTheme);
       setSurfaceTheme(
         isValidSurfaceTheme(savedDark) && getSurfaceThemeMeta(savedDark).isDark
           ? savedDark
-          : 'soft-obsidian',
+          : 'gemini-matte',
       );
     }
   }, [surfaceTheme]);
